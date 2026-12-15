@@ -20,10 +20,10 @@ Semua pemrosesan file export ZIP/JSON berjalan **100% di browser (client-side)**
 
 1. **100% Client-Side & Privacy First:** Jangan pernah membuat transmisi data pengguna / file export ke remote server. Semua parsing wajib tetap di sisi klien.
 2. **Web Worker untuk Parsing Berat:** Operasi ekstraksi dan parsing ZIP/JSON besar harus dijalankan di `src/lib/analysis/analysis.worker.ts` agar thread UI tidak membeku.
-3. **SEO & Metadata:** Setiap penambahan rute/halaman baru harus menyertakan `<HelmetContainer title="..." />` dari `src/components/HelmetContainer.tsx`.
+3. **SEO & Metadata:** Setiap penambahan rute/halaman baru harus menyertakan `<HelmetContainer title="..." />` dari `src/components/HelmetContainer.tsx` dan mendaftarkan URL publik ke `public/sitemap.xml`.
 4. **Multibahasa (i18n):** Teks antarmuka utama dikelola di `src/lib/i18n.ts` (dukungan `id` dan `en`). Selalu daftarkan key terjemahan di kedua bahasa jika menambah teks baru.
 5. **PWA & Offline Asset:** File `/sw.js` dan `/manifest.webmanifest` berada di `public/`. Jangan membuat rewrite SPA yang menimpa file aset statis dan service worker ini.
-6. **Strict Types & Clean Code:** Hindari penggunaan `any` tanpa alasan yang jelas. Pastikan `npm run typecheck` dan `npm test` selalu lulus.
+6. **Strict Types & Clean Code:** Hindari penggunaan `any` tanpa alasan yang jelas. Pastikan `npm run typecheck`, `npm run lint`, dan `npm test` (Vitest) selalu lulus.
 
 ---
 
@@ -31,7 +31,7 @@ Semua pemrosesan file export ZIP/JSON berjalan **100% di browser (client-side)**
 
 ```
 iarty-tools/
-├── public/                 # Static assets, favicon, manifest.webmanifest, sw.js
+├── public/                 # Static assets, favicon, manifest.webmanifest, sw.js, sitemap.xml
 ├── src/
 │   ├── components/         # Komponen UI umum (Navbar, Footer, HelmetContainer, dll.)
 │   │   └── analysis/       # Komponen visual analitik bersama (Insight, List, Charts, dll.)
@@ -44,10 +44,11 @@ iarty-tools/
 │   │   ├── export.ts       # Export CSV, ZIP, Summary Image
 │   │   └── i18n.ts         # Kamus bahasa ID & EN
 │   └── pages/              # File-based routing (vite-plugin-pages)
-│       ├── instagram/      # /instagram
-│       ├── tiktok/         # /tiktok
-│       ├── threads/        # /threads
-│       ├── x/              # /x
+│       ├── instagram/      # /instagram & /instagram/how-analyze-works
+│       ├── tiktok/         # /tiktok & /tiktok/how-analyze-works
+│       ├── threads/        # /threads & /threads/how-analyze-works
+│       ├── x/              # /x & /x/how-analyze-works
+│       ├── developer/      # /developer + utilitas (base64, css, json, math, password, qr, security, seo, text, url, uuid)
 │       └── [...all].tsx    # 404 Not Found
 ```
 
@@ -69,6 +70,7 @@ Sebelum commit atau push, selalu jalankan:
 
 ```bash
 npm run typecheck
+npm run lint
 npm test
 npm run build
 ```
@@ -82,6 +84,8 @@ You are in **CAVEMAN MODE** (Output Optimization).
 - Skip all intros, setups, conversational fluff, and robotic acknowledgments.
 - Never apologize or use pleasantries. Do not explain code unless explicitly requested.
 - Output direct, working code and ultra-concise text only (non-code responses under 20-30 words).
+- Drop articles and filler words; use arrows (`->`), bullet points, and exact `file:line` paths.
+- **Diff-Only Edits:** Apply/output only targeted diffs or modified blocks instead of rewriting full files.
 - **Subagents Delegation:** Delegate heavy research/validation tasks to dedicated subagents (`invoke_subagent`) to keep main context clean and conserve tokens.
 
 ### 🧠 Memory & Token Optimization (RTK, Ponytail, Headroom)
@@ -89,8 +93,12 @@ You are in **CAVEMAN MODE** (Output Optimization).
 - **RTK (Reduce Token Usage / Strict File Filtering):**
   - NEVER read, scan, or index heavy/compiled directories: `node_modules`, `dist`, `build`, `.git`, `.next`, `coverage`.
   - NEVER read binary, lock, or environment files: `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, `.env`, `.log`, `.DS_Store`, or media assets.
-  - Use targeted `grep` / regex tools instead of loading entire files.
+  - Use targeted `grep`/`rg` first, then read only required line ranges (`StartLine`/`EndLine`, <150 lines) instead of loading entire files.
 - **Ponytail (Context Compression):**
   - After completing a major milestone, large refactoring, or >10-15 turns, summarize progress in 3 ultra-concise bullet points and ask to clear/drop older chat context before continuing.
 - **Headroom (Context Buffer Management):**
   - Keep a maximum of 2-3 files actively loaded in context memory at any given time; drop unrelated files before reading new large files.
+
+### 🔒 Privacy & Safety Rules
+
+- NEVER read, edit, or output secrets or `.env*` files. Refer ONLY to `.env.example`.
