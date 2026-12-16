@@ -9,39 +9,39 @@ Analisis koneksi media sosial Anda (**Instagram** & **TikTok**) dengan aman, cep
 
 ---
 
-## ✨ Fitur
+## Fitur
 
-- 📊 **Instagram Insights** — temukan siapa yang tidak follback & belum Anda follow.
-- 🎵 **TikTok Insights** — analisis follower/following dalam hitungan detik.
-- 🧵 **Threads Insights** — analisis koneksi Threads dari export Accounts Center.
-- 🐦 **X (Twitter) Insights** — baca arsip X Anda dan lihat siapa yang tidak follback.
-- 🕵️ **Deteksi Unfollower** — snapshot otomatis dibandingkan tiap analisis: lihat siapa yang berhenti mengikuti, follower baru, dan perubahan follow Anda.
-- 🧠 **Insight Lanjutan** — mutual, fans, follow terlama, rata-rata lama follow, dan **grafik pertumbuhan follower** (SVG native, tanpa library chart).
-- 📤 **Export** — unduh per-tab sebagai **CSV**, bundel semua sebagai **ZIP**, atau simpan **ringkasan sebagai gambar PNG**.
-- ✅ **Bulk Actions** — pilih banyak akun, salin semua username, atau buka profil terpilih sekaligus.
-- 🎲 **Demo Mode** — coba seluruh alur tanpa upload, memakai data contoh yang deterministik.
-- 🌐 **Dwibahasa (EN / ID)** — pengalih bahasa dengan deteksi otomatis dari browser.
-- 📴 **PWA & Offline** — dapat di-install & bekerja offline (service worker + manifest).
-- 🔎 **Filter urut Terbaru / Terlama** + pencarian username.
-- 📈 **Progress nyata** saat memproses ZIP (tahap unzip → parsing).
-- 🌓 **Dark / Light mode** dengan animasi _circle bloom_ saat berpindah tema.
-- 🔢 **Animasi numbering** (count-up) saat data selesai diproses.
-- 🔒 **Privasi terjaga** — pemrosesan ZIP sepenuhnya terjadi di browser (JSZip); snapshot hanya menyimpan username, bukan file ZIP.
-- 📱 **Responsif** untuk mobile & desktop.
+- **Instagram Insights** — temukan siapa yang tidak follback & belum Anda follow.
+- **TikTok Insights** — analisis follower/following dalam hitungan detik.
+- **Threads Insights** — analisis koneksi Threads dari export Accounts Center.
+- **X (Twitter) Insights** — baca arsip X Anda dan lihat siapa yang tidak follback.
+- **Deteksi Unfollower** — snapshot otomatis dibandingkan tiap analisis: lihat siapa yang berhenti mengikuti, follower baru, dan perubahan follow Anda.
+- **Insight Lanjutan** — mutual, fans, follow terlama, rata-rata lama follow, dan **grafik pertumbuhan follower** (SVG native, tanpa library chart).
+- **Export** — unduh per-tab sebagai **CSV**, bundel semua sebagai **ZIP**, atau simpan **ringkasan sebagai gambar PNG**.
+- **Bulk Actions** — pilih banyak akun, salin semua username, atau buka profil terpilih sekaligus.
+- **Demo Mode** — coba seluruh alur tanpa upload, memakai data contoh yang deterministik.
+- **Dwibahasa (EN / ID)** — pengalih bahasa dengan deteksi otomatis dari browser.
+- **PWA & Offline** — dapat di-install & bekerja offline (service worker + manifest).
+- **Filter urut Terbaru / Terlama** + pencarian username.
+- **Progress nyata** saat memproses ZIP (tahap unzip → parsing).
+- **Dark / Light mode** dengan animasi _circle bloom_ saat berpindah tema.
+- **Animasi numbering** (count-up) saat data selesai diproses.
+- **Privasi terjaga** — pemrosesan ZIP sepenuhnya terjadi di browser (JSZip); snapshot hanya menyimpan username, bukan file ZIP.
+- **Responsif** untuk mobile & desktop.
 
 ---
 
-## 🚀 Cara Install (untuk clone dari GitHub)
+## Cara Install (untuk clone dari GitHub)
 
 ### 1. Prasyarat
 
 Pastikan sudah terpasang di komputer Anda:
 
-| Tool    | Versi minimal | Cek dengan        |
+| Tool | Versi minimal | Cek dengan |
 | ------- | ------------- | ----------------- |
-| Node.js | `>= 18`       | `node -v`         |
-| npm     | `>= 9`        | `npm -v`          |
-| Git     | terbaru       | `git --version`   |
+| Node.js | `>= 18` | `node -v` |
+| npm | `>= 9` | `npm -v` |
+| Git | terbaru | `git --version` |
 
 > Disarankan memakai Node.js versi **LTS terbaru** (mis. v20 / v22).
 
@@ -88,21 +88,21 @@ npm run preview
 
 ---
 
-## 📜 Daftar Script
+## Daftar Script
 
-| Perintah            | Fungsi                                              |
+| Perintah | Fungsi |
 | ------------------- | --------------------------------------------------- |
-| `npm run dev`       | Menjalankan server development dengan HMR.          |
-| `npm run build`     | Type-check (`tsc -b`) + build produksi ke `dist/`.  |
-| `npm run typecheck` | Type-check saja, tanpa emit.                        |
-| `npm test`          | Menjalankan unit test (Vitest) sekali jalan.        |
-| `npm run test:watch`| Menjalankan test dalam mode watch.                  |
-| `npm run preview`   | Menjalankan preview dari hasil build produksi.      |
-| `npm run lint`      | Menjalankan ESLint ke seluruh proyek.               |
+| `npm run dev` | Menjalankan server development dengan HMR. |
+| `npm run build` | Type-check (`tsc -b`) + build produksi ke `dist/`. |
+| `npm run typecheck` | Type-check saja, tanpa emit. |
+| `npm test` | Menjalankan unit test (Vitest) sekali jalan. |
+| `npm run test:watch`| Menjalankan test dalam mode watch. |
+| `npm run preview` | Menjalankan preview dari hasil build produksi. |
+| `npm run lint` | Menjalankan ESLint ke seluruh proyek. |
 
 ---
 
-## 🗂️ Struktur Proyek
+## Struktur Proyek
 
 ```
 iarty-tools/
@@ -133,7 +133,7 @@ iarty-tools/
 
 ---
 
-## 🛠️ Tech Stack
+## Tech Stack
 
 - **React 19** + **TypeScript**
 - **Vite** (build tool) + **vite-plugin-pages** (file-based routing)
@@ -147,7 +147,7 @@ iarty-tools/
 
 ---
 
-## 🔐 Privasi & Penyimpanan Lokal
+## Privasi & Penyimpanan Lokal
 
 Semua analisis file ZIP (data Instagram/TikTok) diproses **sepenuhnya di browser**
 menggunakan JSZip. Tidak ada data pribadi yang dikirim atau disimpan di server.
@@ -159,7 +159,7 @@ dapat dihapus dengan membersihkan data situs pada browser.
 
 ---
 
-## ☁️ Deploy
+## Deploy
 
 Proyek ini sudah menyertakan `vercel.json` dengan rewrites SPA, sehingga paling mudah di-deploy ke **Vercel**:
 
@@ -168,13 +168,13 @@ Proyek ini sudah menyertakan `vercel.json` dengan rewrites SPA, sehingga paling 
 3. Vercel otomatis mendeteksi Vite — gunakan pengaturan default:
    - **Build Command:** `npm run build`
    - **Output Directory:** `dist`
-4. Deploy. Selesai! 🎉
+4. Deploy. Selesai!
 
 > Untuk platform lain (Netlify, GitHub Pages, dll.), pastikan build output `dist/` dan terapkan SPA fallback ke `index.html`. **Penting:** kecualikan `/sw.js` dan `/manifest.webmanifest` dari SPA fallback agar PWA berfungsi (lihat `vercel.json` sebagai contoh).
 
 ---
 
-## 🧩 Menambah Platform Baru
+## Menambah Platform Baru
 
 Arsitektur sudah disiapkan untuk platform tambahan:
 
@@ -189,7 +189,7 @@ Platform yang direncanakan sudah memiliki implementasi lengkap (Threads & X) dan
 
 ---
 
-## 🌐 Internasionalisasi (i18n)
+## Internasionalisasi (i18n)
 
 Teks UI terpusat di `src/lib/i18n.ts` (dua locale: `en` + `id`), diakses lewat
 hook `useI18n()` → `t('key')`. Untuk menambah bahasa, tambahkan kamus di file itu
@@ -197,7 +197,7 @@ dan daftarkan pada `DICTS` + `LOCALES`.
 
 ---
 
-## 🤝 Kontribusi
+## Kontribusi
 
 1. Fork repository ini.
 2. Buat branch fitur: `git checkout -b fitur/nama-fitur`.
@@ -207,7 +207,7 @@ dan daftarkan pada `DICTS` + `LOCALES`.
 
 ---
 
-## 📄 Lisensi
+## Lisensi
 
 Dirilis di bawah lisensi **MIT** — lihat file [LICENSE](./LICENSE).
 
@@ -215,7 +215,7 @@ Dirilis di bawah lisensi **MIT** — lihat file [LICENSE](./LICENSE).
 
 ---
 
-## 🔗 Tautan
+## Tautan
 
 - Website: [tools.iarty.biz.id](https://tools.iarty.biz.id)
 - Developer: [fiqtor.com](https://fiqtor.com)

@@ -87,7 +87,7 @@ export async function decryptAesGcm(base64Payload: string, secretPassword: strin
 export function maskSensitiveText(text: string, type: 'email' | 'phone' | 'creditCard' | 'all'): string {
     let result = text;
     if (type === 'email' || type === 'all') {
-        result = result.replace(/([a-zA-Z0-9_\-.]+)@([a-zA-Z0-9_\-.]+).([a-zA-Z]{2,5})/g, (_match, user, domain, tld) => {
+        result = result.replace(/\b([a-zA-Z0-9_%+-]+(?:\.[a-zA-Z0-9_%+-]+)*)@([a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*)\.([a-zA-Z]{2,10})\b/g, (_match, user, domain, tld) => {
             const maskedUser = user.length > 2 ? `${user[0]}***${user[user.length - 1]}` : '***';
             return `${maskedUser}@${domain}.${tld}`;
         });
@@ -98,7 +98,7 @@ export function maskSensitiveText(text: string, type: 'email' | 'phone' | 'credi
         });
     }
     if (type === 'creditCard' || type === 'all') {
-        result = result.replace(/\b(?:\d[ -]*?){13,16}\b/g, (match) => {
+        result = result.replace(/\b\d(?:[ -]?\d){12,15}\b/g, (match) => {
             const digits = match.replace(/\D/g, '');
             return `****-****-****-${digits.slice(-4)}`;
         });

@@ -31,6 +31,18 @@ const SYMBOL_CHARS = '!@#$%^&*()_+-=[]{}|;:,.<>?';
 const SIMILAR_CHARS = 'il1Lo0O';
 const AMBIGUOUS_CHARS = '{}[]()/\\\'"`~,;:.<>';
 
+function randomInt(max: number): number {
+    if (max <= 1) return 0;
+    const limit = Math.floor(0x100000000 / max) * max;
+    const buf = new Uint32Array(1);
+    let val = 0;
+    do {
+        crypto.getRandomValues(buf);
+        val = buf[0];
+    } while (val >= limit);
+    return val % max;
+}
+
 export function generatePassword(config: PasswordConfig): string {
     let pool = '';
     if (config.uppercase) pool += UPPERCASE_CHARS;
@@ -54,9 +66,9 @@ export function generatePassword(config: PasswordConfig): string {
         let char = '';
         if (i === 0 && config.startWithLetter) {
             const letterPool = pool.split('').filter(c => /[a-zA-Z]/.test(c)).join('') || 'a';
-            char = letterPool[Math.floor(Math.random() * letterPool.length)];
+            char = letterPool[randomInt(letterPool.length)];
         } else {
-            char = pool[Math.floor(Math.random() * pool.length)];
+            char = pool[randomInt(pool.length)];
         }
 
         if (config.noRepeating && result.includes(char) && pool.length > result.length) {
@@ -79,7 +91,7 @@ const PASSPHRASE_WORDS = [
 export function generatePassphrase(wordCount = 4, separator = '-'): string {
     const words: string[] = [];
     for (let i = 0; i < wordCount; i++) {
-        words.push(PASSPHRASE_WORDS[Math.floor(Math.random() * PASSPHRASE_WORDS.length)]);
+        words.push(PASSPHRASE_WORDS[randomInt(PASSPHRASE_WORDS.length)]);
     }
     return words.join(separator);
 }
@@ -87,7 +99,7 @@ export function generatePassphrase(wordCount = 4, separator = '-'): string {
 export function generatePin(length = 6): string {
     let pin = '';
     for (let i = 0; i < length; i++) {
-        pin += Math.floor(Math.random() * 10).toString();
+        pin += randomInt(10).toString();
     }
     return pin;
 }

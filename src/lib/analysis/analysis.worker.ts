@@ -75,16 +75,27 @@ async function parseInstagramZip(
         );
     }
 
+    const MAX_UNCOMPRESSED_BYTES = 300 * 1024 * 1024;
+    let totalUncompressed = 0;
+    const assertZipEntrySize = (entry: { _data?: { uncompressedSize?: number } }) => {
+        const sz = Number(entry?._data?.uncompressedSize ?? 0);
+        totalUncompressed += sz;
+        if (sz > MAX_UNCOMPRESSED_BYTES || totalUncompressed > MAX_UNCOMPRESSED_BYTES) {
+            throw new AnalysisError('ZIP archive exceeds maximum allowed uncompressed size (300 MB).');
+        }
+    };
+
     onProgress('parsing', 55);
+    assertZipEntrySize(followingFile as unknown as { _data?: { uncompressedSize?: number } });
     const followingRaw = JSON.parse(await followingFile.async('text'));
     const following: InstagramRawUser[] = followingRaw.relationships_following ?? [];
 
-    const followerChunks = await Promise.all(
-        followersFiles.map(async (file) => {
-            const parsed = JSON.parse(await file.async('text'));
-            return (Array.isArray(parsed) ? parsed : []) as InstagramRawUser[];
-        }),
-    );
+    const followerChunks: InstagramRawUser[][] = [];
+    for (const file of followersFiles) {
+        assertZipEntrySize(file as unknown as { _data?: { uncompressedSize?: number } });
+        const parsed = JSON.parse(await file.async('text'));
+        followerChunks.push((Array.isArray(parsed) ? parsed : []) as InstagramRawUser[]);
+    }
     onProgress('parsing', 80);
 
     // Analyze each followers chunk against the same following list, then merge.
