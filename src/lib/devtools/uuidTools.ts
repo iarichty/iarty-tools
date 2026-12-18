@@ -4,15 +4,24 @@
 
 export type UuidVersion = 'v1' | 'v4' | 'v5' | 'v7';
 
+function secureRandomBytes(length: number): Uint8Array {
+    if (typeof crypto === 'undefined' || typeof crypto.getRandomValues !== 'function') {
+        throw new Error('Cryptographically secure random generator is unavailable');
+    }
+    const bytes = new Uint8Array(length);
+    crypto.getRandomValues(bytes);
+    return bytes;
+}
+
 export function generateUuidV4(): string {
     if (typeof crypto !== 'undefined' && crypto.randomUUID) {
         return crypto.randomUUID();
     }
-    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-        const r = (Math.random() * 16) | 0;
-        const v = c === 'x' ? r : (r & 0x3) | 0x8;
-        return v.toString(16);
-    });
+    const bytes = secureRandomBytes(16);
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
 }
 
 export function generateUuidV1(): string {
@@ -20,8 +29,10 @@ export function generateUuidV1(): string {
     const timeLow = ((now & 0xffffffff) >>> 0).toString(16).padStart(8, '0');
     const timeMid = (((now / 0x100000000) & 0xffff) >>> 0).toString(16).padStart(4, '0');
     const timeHiAndVersion = ((((now / 0x1000000000000) & 0x0fff) | 0x1000) >>> 0).toString(16).padStart(4, '0');
-    const clockSeq = ((Math.random() * 0x3fff) | 0x8000).toString(16).padStart(4, '0');
-    const node = Array.from({ length: 6 }, () => Math.floor(Math.random() * 256).toString(16).padStart(2, '0')).join('');
+    const bytes = secureRandomBytes(8);
+    const clockSeqNum = (((bytes[0] << 8) | bytes[1]) & 0x3fff) | 0x8000;
+    const clockSeq = clockSeqNum.toString(16).padStart(4, '0');
+    const node = Array.from(bytes.slice(2), (b) => b.toString(16).padStart(2, '0')).join('');
     return `${timeLow}-${timeMid}-${timeHiAndVersion}-${clockSeq}-${node}`;
 }
 
@@ -31,12 +42,7 @@ export function generateUuidV7(): string {
     const part1 = timeHex.slice(0, 8);
     const part2 = timeHex.slice(8, 12);
 
-    const randomBytes = new Uint8Array(10);
-    if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
-        crypto.getRandomValues(randomBytes);
-    } else {
-        for (let i = 0; i < 10; i++) randomBytes[i] = Math.floor(Math.random() * 256);
-    }
+    const randomBytes = secureRandomBytes(10);
 
     const rand1 = ((randomBytes[0] << 8) | randomBytes[1]) & 0x0fff;
     const part3 = (0x7000 | rand1).toString(16).padStart(4, '0');

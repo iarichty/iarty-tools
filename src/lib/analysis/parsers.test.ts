@@ -96,6 +96,15 @@ describe('analyzeInstagram', () => {
         expect(result.notFollowingBack).toEqual([]);
         expect(result.insights.mutuals).toEqual([]);
     });
+
+    it('rejects non-http(s) javascript:/data: links from archives', () => {
+        const result = analyzeInstagram(
+            [igRow('alice', 'javascript:alert(1)')],
+            [igRow('bob', 'data:text/html,<script>alert(1)</script>')],
+        );
+        expect(result.followers[0].href).toBe('');
+        expect(result.following[0].href).toBe('');
+    });
 });
 
 describe('analyzeTikTok', () => {
@@ -397,14 +406,16 @@ describe('diffAgainstSnapshot', () => {
 });
 
 describe('toCsv', () => {
-    it('writes a header and escapes fields with commas/quotes', () => {
+    it('writes a header and escapes fields with commas/quotes and formula prefixes', () => {
         const csv = toCsv([
             { username: 'alice', href: 'https://x/alice', timestamp: 1 },
             { username: 'bob,inc', href: 'https://x/bob', timestamp: 2 },
+            { username: '=cmd()', href: 'javascript:alert(1)', timestamp: 3 },
         ]);
         const lines = csv.split('\r\n');
         expect(lines[0]).toBe('username,profile_url,timestamp');
         expect(lines[1]).toBe('alice,https://x/alice,1');
         expect(lines[2]).toBe('"bob,inc",https://x/bob,2');
+        expect(lines[3]).toBe("'=cmd(),javascript:alert(1),3");
     });
 });

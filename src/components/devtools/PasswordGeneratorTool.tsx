@@ -30,7 +30,7 @@ export const PasswordGeneratorTool: React.FC = () => {
     const [passwords, setPasswords] = useState<string[]>(['']);
     const [showPassword, setShowPassword] = useState<boolean>(true);
 
-    const generateCurrent = () => {
+    const generateCurrent = React.useCallback(() => {
         const count = Math.max(1, Math.min(50, bulkCount));
         const list: string[] = [];
         for (let i = 0; i < count; i++) {
@@ -43,11 +43,11 @@ export const PasswordGeneratorTool: React.FC = () => {
             }
         }
         setPasswords(list);
-    };
+    }, [bulkCount, config, mode, pinLength, wordCount]);
 
     React.useEffect(() => {
         generateCurrent();
-    }, [mode, config.length, wordCount, pinLength]);
+    }, [generateCurrent]);
 
     const primaryPassword = passwords[0] || '';
     const strength = analyzePasswordStrength(primaryPassword);

@@ -37,11 +37,11 @@ export const SecuritySuiteTool: React.FC = () => {
     const [tokenFormat, setTokenFormat] = useState<'hex' | 'base64' | 'urlsafe'>('hex');
     const [generatedToken, setGeneratedToken] = useState<string>('');
 
-    const runHashes = async () => {
+    const runHashes = React.useCallback(async () => {
         const s256 = await calculateHash(hashInput, 'SHA-256');
         const s512 = await calculateHash(hashInput, 'SHA-512');
         setHashResults({ sha256: s256, sha512: s512 });
-    };
+    }, [hashInput]);
 
     const runHmac = async () => {
         const res = await generateHmac(hmacMsg, hmacSecret, 'SHA-256');
@@ -67,8 +67,8 @@ export const SecuritySuiteTool: React.FC = () => {
     };
 
     React.useEffect(() => {
-        runHashes();
-    }, [hashInput]);
+        void runHashes();
+    }, [runHashes]);
 
     return (
         <ToolCard

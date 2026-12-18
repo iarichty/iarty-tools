@@ -52,6 +52,33 @@ export type WorkerResponse =
 const FOLLOWING_FILE = /(^|\/)following\.json$/i;
 const FOLLOWERS_FILE = /followers_\d+\.json$/i;
 
+const MAX_UNCOMPRESSED_BYTES = 300 * 1024 * 1024;
+const textEncoder = new TextEncoder();
+
+interface ZipBudget {
+    declaredBytes: number;
+    actualBytes: number;
+}
+
+async function readZipEntryText(
+    entry: { async: (type: 'text') => Promise<string>; _data?: { uncompressedSize?: number } },
+    budget: ZipBudget,
+): Promise<string> {
+    const declared = Number(entry._data?.uncompressedSize ?? 0);
+    if (Number.isFinite(declared) && declared > 0) {
+        budget.declaredBytes += declared;
+        if (declared > MAX_UNCOMPRESSED_BYTES || budget.declaredBytes > MAX_UNCOMPRESSED_BYTES) {
+            throw new AnalysisError('ZIP archive exceeds maximum allowed uncompressed size (300 MB).');
+        }
+    }
+    const text = await entry.async('text');
+    budget.actualBytes += textEncoder.encode(text).byteLength;
+    if (budget.actualBytes > MAX_UNCOMPRESSED_BYTES) {
+        throw new AnalysisError('ZIP archive exceeds maximum allowed uncompressed size (300 MB).');
+    }
+    return text;
+}
+
 async function parseInstagramZip(
     buffer: ArrayBuffer,
     onProgress: (stage: WorkerStage, percent: number) => void,
@@ -75,25 +102,15 @@ async function parseInstagramZip(
         );
     }
 
-    const MAX_UNCOMPRESSED_BYTES = 300 * 1024 * 1024;
-    let totalUncompressed = 0;
-    const assertZipEntrySize = (entry: { _data?: { uncompressedSize?: number } }) => {
-        const sz = Number(entry?._data?.uncompressedSize ?? 0);
-        totalUncompressed += sz;
-        if (sz > MAX_UNCOMPRESSED_BYTES || totalUncompressed > MAX_UNCOMPRESSED_BYTES) {
-            throw new AnalysisError('ZIP archive exceeds maximum allowed uncompressed size (300 MB).');
-        }
-    };
+    const budget: ZipBudget = { declaredBytes: 0, actualBytes: 0 };
 
     onProgress('parsing', 55);
-    assertZipEntrySize(followingFile as unknown as { _data?: { uncompressedSize?: number } });
-    const followingRaw = JSON.parse(await followingFile.async('text'));
+    const followingRaw = JSON.parse(await readZipEntryText(followingFile, budget));
     const following: InstagramRawUser[] = followingRaw.relationships_following ?? [];
 
     const followerChunks: InstagramRawUser[][] = [];
     for (const file of followersFiles) {
-        assertZipEntrySize(file as unknown as { _data?: { uncompressedSize?: number } });
-        const parsed = JSON.parse(await file.async('text'));
+        const parsed = JSON.parse(await readZipEntryText(file, budget));
         followerChunks.push((Array.isArray(parsed) ? parsed : []) as InstagramRawUser[]);
     }
     onProgress('parsing', 80);
@@ -120,8 +137,9 @@ async function parseTikTokZip(
             "File 'user_data_tiktok.json' was not found inside the ZIP.",
         );
     }
+    const budget: ZipBudget = { declaredBytes: 0, actualBytes: 0 };
     onProgress('parsing', 70);
-    const data = JSON.parse(await jsonFile.async('text')) as TikTokRawData;
+    const data = JSON.parse(await readZipEntryText(jsonFile, budget)) as TikTokRawData;
     const result = analyzeTikTok(data);
     onProgress('parsing', 100);
     return result;
@@ -151,16 +169,16 @@ async function parseThreadsZip(
         );
     }
 
+    const budget: ZipBudget = { declaredBytes: 0, actualBytes: 0 };
     onProgress('parsing', 55);
-    const followingRaw = JSON.parse(await followingFile.async('text'));
+    const followingRaw = JSON.parse(await readZipEntryText(followingFile, budget));
     const following: ThreadsRawUser[] = followingRaw.relationships_following ?? [];
 
-    const followerChunks = await Promise.all(
-        followersFiles.map(async (file) => {
-            const parsed = JSON.parse(await file.async('text'));
-            return (Array.isArray(parsed) ? parsed : []) as ThreadsRawUser[];
-        }),
-    );
+    const followerChunks: ThreadsRawUser[][] = [];
+    for (const file of followersFiles) {
+        const parsed = JSON.parse(await readZipEntryText(file, budget));
+        followerChunks.push((Array.isArray(parsed) ? parsed : []) as ThreadsRawUser[]);
+    }
     onProgress('parsing', 90);
 
     const followers = followerChunks.flat();
@@ -197,9 +215,10 @@ async function parseXZip(
         );
     }
 
+    const budget: ZipBudget = { declaredBytes: 0, actualBytes: 0 };
     onProgress('parsing', 60);
-    const followerRaw = parseXArchive<XRawEntry>(await followerFile.async('text'));
-    const followingRaw = parseXArchive<XRawEntry>(await followingFile.async('text'));
+    const followerRaw = parseXArchive<XRawEntry>(await readZipEntryText(followerFile, budget));
+    const followingRaw = parseXArchive<XRawEntry>(await readZipEntryText(followingFile, budget));
 
     // account.js is optional; without it we fall back to raw account ids.
     let accountMap = new Map<string, string>();
@@ -207,7 +226,7 @@ async function parseXZip(
     if (accountFile) {
         try {
             accountMap = buildXAccountMap(
-                parseXArchive<XRawAccount>(await accountFile.async('text')),
+                parseXArchive<XRawAccount>(await readZipEntryText(accountFile, budget)),
             );
         } catch {
             // A malformed account.js shouldn't fail the whole analysis.

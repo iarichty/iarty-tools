@@ -133,10 +133,23 @@ export function computeInsights(
     };
 }
 
+/** Reject dangerous non-HTTP(S) schemes in parsed profile links. */
+function safeProfileUrl(raw: unknown): string {
+    if (typeof raw !== 'string') return '';
+    const trimmed = raw.trim();
+    if (!trimmed) return '';
+    try {
+        const parsed = new URL(trimmed);
+        return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.href : '';
+    } catch {
+        return '';
+    }
+}
+
 /** Convert a raw Instagram row into the normalized user shape. */
 function mapInstagramUser(raw: InstagramRawUser): ConnectionUser {
     const entry = raw.string_list_data?.[0];
-    const href = entry?.href ?? '';
+    const href = safeProfileUrl(entry?.href);
     const username = entry?.value || instagramUsernameFromHref(href);
     return {
         username,
@@ -182,9 +195,10 @@ export function analyzeInstagram(
 /** Convert a raw TikTok row into the normalized user shape. */
 function mapTikTokUser(raw: TikTokRawUser): ConnectionUser {
     const parsed = raw?.Date ? Date.parse(raw.Date) : NaN;
+    const username = raw?.UserName ?? '';
     return {
-        username: raw?.UserName ?? '',
-        href: `https://www.tiktok.com/@${raw?.UserName ?? ''}`,
+        username,
+        href: username ? `https://www.tiktok.com/@${encodeURIComponent(username)}` : '',
         timestamp: Number.isNaN(parsed) ? 0 : parsed,
     };
 }
@@ -236,7 +250,7 @@ export function analyzeThreads(
         const username = entry?.value || instagramUsernameFromHref(entry?.href ?? '');
         return {
             username,
-            href: `https://www.threads.net/@${username}`,
+            href: username ? `https://www.threads.net/@${encodeURIComponent(username)}` : '',
             // Threads timestamps are in seconds, like Instagram's.
             timestamp: (entry?.timestamp ?? 0) * 1000,
         };
@@ -294,9 +308,10 @@ export function analyzeX(
     ): ConnectionUser => {
         const id = accountId ?? '';
         const username = accountMap.get(id) ?? id;
+        const validated = userLink ? safeProfileUrl(userLink) : '';
         return {
             username,
-            href: userLink ?? `https://x.com/${username}`,
+            href: validated || (username ? `https://x.com/${encodeURIComponent(username)}` : ''),
             // X archives do not include a follow timestamp.
             timestamp: 0,
         };
@@ -460,9 +475,12 @@ function emptyUser(username: string): ConnectionUser {
     return { username, href: '', timestamp: 0 };
 }
 
-/** Escape a single CSV field (RFC 4180: wrap in quotes, double inner quotes). */
+/** Escape a single CSV field (RFC 4180 + neutralize spreadsheet formula injection). */
 function csvField(value: string | number): string {
-    const str = String(value);
+    let str = String(value);
+    if (/^[=+\-@\t\r]/.test(str)) {
+        str = `'${str}`;
+    }
     return /[",\n\r]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
 }
 

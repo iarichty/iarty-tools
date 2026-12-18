@@ -9,8 +9,9 @@
  * All analysis happens client-side, so caching is purely about app delivery —
  * no user data ever passes through here.
  */
-const CACHE = 'iarty-tools-v1';
+const CACHE = 'iarty-tools-v2';
 const SHELL = ['/', '/index.html', '/manifest.webmanifest'];
+const STATIC_ASSET_RE = /\.(?:js|mjs|css|map|png|jpe?g|gif|webp|svg|ico|woff2?|json|xml|txt|webmanifest)$/i;
 
 self.addEventListener('install', (event) => {
     event.waitUntil(
@@ -31,7 +32,8 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
     const { request } = event;
-    if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) {
+    const url = new URL(request.url);
+    if (request.method !== 'GET' || url.origin !== self.location.origin) {
         return;
     }
 
@@ -40,8 +42,10 @@ self.addEventListener('fetch', (event) => {
         event.respondWith(
             fetch(request)
                 .then((response) => {
-                    const copy = response.clone();
-                    caches.open(CACHE).then((cache) => cache.put('/index.html', copy));
+                    if (response.ok && (response.headers.get('content-type') || '').includes('text/html')) {
+                        const copy = response.clone();
+                        caches.open(CACHE).then((cache) => cache.put('/index.html', copy));
+                    }
                     return response;
                 })
                 .catch(() => caches.match('/index.html').then((r) => r || caches.match('/'))),
@@ -49,13 +53,17 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // Other assets: stale-while-revalidate.
+    // Other assets: stale-while-revalidate, never caching error or HTML-fallback responses.
     event.respondWith(
         caches.match(request).then((cached) => {
             const network = fetch(request)
                 .then((response) => {
-                    const copy = response.clone();
-                    caches.open(CACHE).then((cache) => cache.put(request, copy));
+                    const ct = (response.headers.get('content-type') || '').toLowerCase();
+                    const isMisroutedHtml = STATIC_ASSET_RE.test(url.pathname) && ct.includes('text/html');
+                    if (response.ok && !isMisroutedHtml) {
+                        const copy = response.clone();
+                        caches.open(CACHE).then((cache) => cache.put(request, copy));
+                    }
                     return response;
                 })
                 .catch(() => cached);

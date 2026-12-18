@@ -1,11 +1,17 @@
 {
     "rewrites": [
         {
-            "source": "/((?!sw\\.js$|manifest\\.webmanifest$|robots\\.txt$|sitemap\\.xml$|favicon\\.ico$|og-image\\.jpg$|apple-touch-icon\\.png$).*)",
+            "source": "/((?!assets/|.*\\.(?:js|mjs|css|map|png|jpe?g|gif|webp|svg|ico|woff2?|json|xml|txt|webmanifest)$).*)",
             "destination": "/index.html"
         }
     ],
     "headers": [
+        {
+            "source": "/(index\\.html)?",
+            "headers": [
+                { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
+            ]
+        },
         {
             "source": "/assets/(.*)",
             "headers": [
@@ -24,9 +30,11 @@
             "headers": [
                 { "key": "Strict-Transport-Security", "value": "max-age=63072000; includeSubDomains; preload" },
                 { "key": "X-Frame-Options", "value": "DENY" },
+                { "key": "Cross-Origin-Opener-Policy", "value": "same-origin" },
                 { "key": "X-Content-Type-Options", "value": "nosniff" },
                 { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
-                { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()" }
+                { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()" },
+                { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'" }
             ]
         }
     ]
