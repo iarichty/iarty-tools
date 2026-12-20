@@ -44,10 +44,12 @@ export default function Footer() {
 
                 <div className="mt-10 pt-6 border-t border-[var(--line)] flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[var(--mut)]">
                     <p>© {currentYear} PT IARTY TEKNOLOGI DIGITAL. All rights reserved.</p>
-                    <p>
+                    <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+                        <Link to="/privacy" className="font-medium hover:text-[var(--blue)] hover:underline">Kebijakan Privasi</Link>
+                        <Link to="/terms" className="font-medium hover:text-[var(--blue)] hover:underline">Syarat &amp; Ketentuan</Link>
+                        <a href="mailto:business@iarty.biz.id" className="font-medium hover:text-[var(--blue)] hover:underline">business@iarty.biz.id</a>
                         <a href="https://github.com/iarichty/iarty-tools" target="_blank" rel="noopener noreferrer" className="font-medium text-[var(--blue)] hover:underline">Open Source</a>
-                        {' '}di GitHub
-                    </p>
+                    </div>
                 </div>
             </div>
         </footer>
