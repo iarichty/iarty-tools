@@ -33,6 +33,7 @@ export default function TermsPage() {
             <HelmetContainer
                 title="Syarat & Ketentuan | IARTY Tools"
                 description="Syarat dan Ketentuan IARTY Tools, termasuk penafian non-afiliasi Meta, TikTok, dan X serta ketentuan utilitas client-side."
+                path="/terms"
             />
             <div className="mb-8 flex items-center justify-between gap-4">
                 <Link to="/" className="inline-flex items-center gap-2 text-sm font-medium text-[var(--mut)] hover:text-[var(--blue)]">

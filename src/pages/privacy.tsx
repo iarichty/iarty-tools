@@ -29,6 +29,7 @@ export default function PrivacyPage() {
             <HelmetContainer
                 title="Kebijakan Privasi | IARTY Tools"
                 description="Kebijakan Privasi IARTY Tools: pemrosesan 100% lokal di browser tanpa pelacak atau penyimpanan server."
+                path="/privacy"
             />
             <div className="mb-8 flex items-center justify-between gap-4">
                 <Link to="/" className="inline-flex items-center gap-2 text-sm font-medium text-[var(--mut)] hover:text-[var(--blue)]">
