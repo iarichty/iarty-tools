@@ -60,26 +60,29 @@ const DOMAIN = "https://tools.iarty.biz.id";
 
 const MetadataConfig: MetadataConfigType = {
     // Basic metadata
-    title: "IARTY Tools - Social Media Analytics & Utilities",
+    title: "IARTY Tools — Social Media Analytics & Developer Utilities",
     creator: "IARTY Tools",
     metadataBase: DOMAIN,
     description:
-        "Analyze your Instagram and TikTok data easily. Get insights about your followers, following, and engagement metrics in one place.",
+        "Privacy-first, 100% client-side toolkit: analyze Instagram, TikTok, Threads & X exports locally plus 19 free developer utilities (JSON, Regex, Cron, Image Compressor, Markdown, SVG/JSX, Chmod/CIDR).",
 
     // Keywords for SEO
     keywords: [
         "iarty tools",
-        "iarty",
-        "instagram analytics",
-        "tiktok analytics",
-        "social media analytics",
-        "instagram followers analysis",
+        "instagram unfollower tracker",
         "tiktok followers analysis",
-        "social media metrics",
-        "instagram insights",
-        "tiktok insights",
-        "social media data analysis",
-        "online tools",
+        "threads analytics",
+        "x twitter archive analyzer",
+        "privacy first social analytics",
+        "json formatter validator",
+        "regex tester online",
+        "cron expression parser",
+        "image compressor webp",
+        "markdown live preview",
+        "svg optimizer jsx",
+        "chmod cidr calculator",
+        "http status codes",
+        "client side developer tools",
     ],
 
     // Author information
@@ -93,10 +96,10 @@ const MetadataConfig: MetadataConfigType = {
         type: "website",
         url: DOMAIN,
         siteName: "IARTY Tools",
-        title: "IARTY Tools - Social Media Analytics & Utilities",
+        title: "IARTY Tools — Social Media Analytics & Developer Utilities",
         description:
-            "Powerful analytics tool for Instagram and TikTok. Analyze your social media data and get valuable insights.",
-        locale: "id-ID",
+            "Analyze Instagram, TikTok, Threads & X exports locally plus 19 free developer utilities. Zero uploads, 100% browser-based.",
+        locale: "id_ID",
         images: [
             {
                 // Open Graph requires an absolute URL.
@@ -115,9 +118,9 @@ const MetadataConfig: MetadataConfigType = {
         card: "summary_large_image",
         site: "@iartyid",
         creator: "@iartyid",
-        title: "IARTY Tools - Social Media Analytics & Utilities",
+        title: "IARTY Tools — Social Media Analytics & Developer Utilities",
         description:
-            "Analyze your Instagram and TikTok data with powerful insights and metrics.",
+            "Privacy-first Instagram, TikTok, Threads & X export analyzer plus 19 free developer utilities.",
         images: [`${DOMAIN}/og-image.jpg`],
     },
 
@@ -151,9 +154,6 @@ const MetadataConfig: MetadataConfigType = {
     alternates: {
         canonical: DOMAIN,
         languages: {
-            "en": DOMAIN,
-            "id": DOMAIN,
-            "zh": DOMAIN,
             "x-default": DOMAIN,
         },
     },

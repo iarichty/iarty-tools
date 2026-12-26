@@ -1,0 +1,21 @@
+# IARTY Tools
+
+> 100% client-side, privacy-first social media analytics (Instagram, TikTok, Threads, X) and 19 free developer utilities. Zero server uploads.
+
+Canonical URL: https://tools.iarty.biz.id
+Parent company: https://iarty.biz.id
+Full context: https://tools.iarty.biz.id/llms-full.txt
+
+## Social Media Analyzers
+- [Instagram Analyzer](https://tools.iarty.biz.id/instagram) ([Guide](https://tools.iarty.biz.id/instagram/how-analyze-works))
+- [TikTok Analyzer](https://tools.iarty.biz.id/tiktok) ([Guide](https://tools.iarty.biz.id/tiktok/how-analyze-works))
+- [Threads Analyzer](https://tools.iarty.biz.id/threads) ([Guide](https://tools.iarty.biz.id/threads/how-analyze-works))
+- [X (Twitter) Analyzer](https://tools.iarty.biz.id/x) ([Guide](https://tools.iarty.biz.id/x/how-analyze-works))
+
+## Developer Utilities (19 Tools)
+- [All Developer Tools](https://tools.iarty.biz.id/developer)
+- Base64, CSS, JSON, Math, Password, QR, Security, SEO, Text, URL, UUID, Dev, Regex, Cron, Image, Markdown, SVG, Chmod, HTTP
+
+## Legal
+- [Privacy Policy](https://tools.iarty.biz.id/privacy)
+- [Terms of Service](https://tools.iarty.biz.id/terms)

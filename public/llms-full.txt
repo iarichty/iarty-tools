@@ -1,0 +1,23 @@
+# IARTY Tools — Full Context
+
+> IARTY Tools (https://tools.iarty.biz.id) is a free, 100% client-side web toolkit built by PT IARTY TEKNOLOGI DIGITAL. All data processing runs locally inside the user's browser with zero backend uploads.
+
+## Privacy Architecture
+- No backend server, no login required, no exported social media files ever leave the browser.
+- Supports offline-ready static asset caching via Service Worker.
+
+## Social Media Analytics (4 Platforms)
+1. **Instagram** (`/instagram`, `/instagram/how-analyze-works`): Analyze Instagram ZIP/JSON export for non-followers, mutuals, fans, and unfollow insights.
+2. **TikTok** (`/tiktok`, `/tiktok/how-analyze-works`): Analyze TikTok export for follower/following relationships.
+3. **Threads** (`/threads`, `/threads/how-analyze-works`): Analyze Threads export locally.
+4. **X (Twitter)** (`/x`, `/x/how-analyze-works`): Analyze X export locally.
+
+## Developer Utilities (19 Free Browser Tools)
+- `/developer/base64`, `/developer/css`, `/developer/json`, `/developer/math`, `/developer/password`, `/developer/qr`, `/developer/security`, `/developer/seo`, `/developer/text`, `/developer/url`, `/developer/uuid`, `/developer/dev`, `/developer/regex`, `/developer/cron`, `/developer/image`, `/developer/markdown`, `/developer/svg`, `/developer/chmod`, `/developer/http`.
+
+## Ecosystem
+- Main site: https://iarty.biz.id
+- IARTY AI: https://ai.iarty.biz.id
+- IARTY Education: https://education.iarty.biz.id
+- IARTY Forwarder: https://forwarder.iarty.biz.id
+- GiftHub: https://gifthub.iarty.biz.id

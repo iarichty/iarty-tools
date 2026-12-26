@@ -12,13 +12,15 @@ interface HelmetContainerProps {
     path?: string;
     /** Optional FAQ schema items for AEO rich snippets. */
     faq?: Array<{ question: string; answer: string }>;
+    /** When true, emits `noindex, nofollow` so crawlers skip the page. */
+    noindex?: boolean;
 }
 
 /**
  * Centralises SEO tags. Rendered per page so the title, canonical URL and
  * Open Graph data reflect the current route.
  */
-export default function HelmetContainer({ children, title, description, path, faq }: HelmetContainerProps) {
+export default function HelmetContainer({ children, title, description, path, faq, noindex = false }: HelmetContainerProps) {
     const { openGraph, twitter, robots, icons, authors, metadataBase, alternates } =
         MetadataConfig;
     const seoTitle = title ?? MetadataConfig.title;
@@ -46,7 +48,7 @@ export default function HelmetContainer({ children, title, description, path, fa
             offers: {
                 '@type': 'Offer',
                 price: '0',
-                priceCurrency: 'USD',
+                priceCurrency: 'IDR',
             },
             publisher: {
                 '@type': 'Organization',
@@ -96,9 +98,11 @@ export default function HelmetContainer({ children, title, description, path, fa
             <meta name="theme-color" content="#0a0a0c" />
             <meta
                 name="robots"
-                content={`${robots.index ? 'index' : 'noindex'}, ${
-                    robots.follow ? 'follow' : 'nofollow'
-                }`}
+                content={
+                    noindex
+                        ? 'noindex, nofollow'
+                        : `${robots.index ? 'index' : 'noindex'}, ${robots.follow ? 'follow' : 'nofollow'}`
+                }
             />
 
             {/* GEO & Regional Meta */}
