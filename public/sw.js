@@ -4,14 +4,24 @@
  * Strategy:
  *  - App shell (navigation requests): network-first, falling back to the cached
  *    shell so the installed app still opens offline.
- *  - Static assets (JS/CSS/fonts/images): stale-while-revalidate for speed.
+ *  - Static assets (JS/CSS/fonts/images): stale-while-revalidate with bounded
+ *    cache pruning so old hashed chunks do not accumulate indefinitely.
  *
  * All analysis happens client-side, so caching is purely about app delivery —
  * no user data ever passes through here.
  */
-const CACHE = 'iarty-tools-v2';
+const CACHE = 'iarty-tools-v3';
 const SHELL = ['/', '/index.html', '/manifest.webmanifest'];
 const STATIC_ASSET_RE = /\.(?:js|mjs|css|map|png|jpe?g|gif|webp|svg|ico|woff2?|json|xml|txt|webmanifest)$/i;
+const MAX_CACHE_ENTRIES = 120;
+
+async function pruneCache() {
+    const cache = await caches.open(CACHE);
+    const keys = await cache.keys();
+    if (keys.length <= MAX_CACHE_ENTRIES) return;
+    const toDelete = keys.slice(0, keys.length - MAX_CACHE_ENTRIES);
+    await Promise.all(toDelete.map((req) => cache.delete(req)));
+}
 
 self.addEventListener('install', (event) => {
     event.waitUntil(
@@ -62,7 +72,10 @@ self.addEventListener('fetch', (event) => {
                     const isMisroutedHtml = STATIC_ASSET_RE.test(url.pathname) && ct.includes('text/html');
                     if (response.ok && !isMisroutedHtml) {
                         const copy = response.clone();
-                        caches.open(CACHE).then((cache) => cache.put(request, copy));
+                        caches.open(CACHE).then(async (cache) => {
+                            await cache.put(request, copy);
+                            await pruneCache();
+                        });
                     }
                     return response;
                 })

@@ -1,6 +1,6 @@
 # IARTY Tools
 
-Analisis koneksi media sosial Anda (**Instagram** & **TikTok**) dengan aman, cepat, dan transparan — tanpa menyimpan data pribadi. Semua proses berjalan **100% di sisi klien (browser)**, file ZIP Anda tidak pernah dikirim ke server mana pun.
+Analisis koneksi media sosial Anda (**Instagram**, **TikTok**, **Threads**, **X/Twitter**) dan **Developer & Online Utilities** dengan aman, cepat, dan transparan — tanpa menyimpan data pribadi di server. Semua proses berjalan **100% di sisi klien (browser)**, file ZIP Anda tidak pernah dikirim ke server mana pun.
 
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)

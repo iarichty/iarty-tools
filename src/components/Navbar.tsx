@@ -4,7 +4,7 @@ import { useTheme } from '@/context/useTheme';
 import { useI18n } from '@/context/useI18n';
 import { LOCALES, LOCALE_SHORT, LOCALE_LABELS, type Locale } from '@/lib/i18n';
 import { useRef, useState } from 'react';
-import { FiMenu, FiX, FiInstagram, FiMusic, FiHome, FiSun, FiMoon, FiGlobe, FiAtSign, FiTerminal } from 'react-icons/fi';
+import { FiMenu, FiX, FiInstagram, FiMusic, FiHome, FiSun, FiMoon, FiGlobe, FiAtSign, FiTerminal, FiSearch } from 'react-icons/fi';
 
 function ThemeToggle() {
     const { theme, toggleTheme } = useTheme();
@@ -181,6 +181,15 @@ export default function Navbar() {
 
                     {/* Actions */}
                     <div className="flex items-center space-x-1">
+                        <button
+                            type="button"
+                            onClick={() => window.dispatchEvent(new Event('iarty:open-palette'))}
+                            aria-label={t('palette.placeholder')}
+                            title="Ctrl+K"
+                            className="p-2 rounded-full text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
+                        >
+                            <FiSearch size={18} />
+                        </button>
                         <LanguageSwitcher />
                         <ThemeToggle />
 

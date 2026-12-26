@@ -33,6 +33,15 @@ export interface AnalysisInsights {
     oldestFollowing: ConnectionUser | null;
 }
 
+/** Optional extra connection lists found in some exports (e.g. Instagram Meta ZIP). */
+export interface ExtraConnectionLists {
+    pendingRequests?: ConnectionUser[];
+    recentlyUnfollowed?: ConnectionUser[];
+    closeFriends?: ConnectionUser[];
+    blockedProfiles?: ConnectionUser[];
+    hideStoryFrom?: ConnectionUser[];
+}
+
 /** Normalized result of parsing a platform export ZIP. */
 export interface AnalysisResult {
     followers: ConnectionUser[];
@@ -41,6 +50,8 @@ export interface AnalysisResult {
     notFollowingBack: ConnectionUser[];
     /** Derived extra insights (always present in normalized results). */
     insights: AnalysisInsights;
+    /** Optional extra lists extracted when present in the archive (Instagram). */
+    extraLists?: ExtraConnectionLists;
 }
 
 /** Raw Instagram JSON row. */
@@ -101,7 +112,12 @@ export type ResultTab =
     | 'followers'
     | 'following'
     | 'mutuals'
-    | 'fans';
+    | 'fans'
+    | 'pendingRequests'
+    | 'recentlyUnfollowed'
+    | 'closeFriends'
+    | 'blockedProfiles'
+    | 'hideStoryFrom';
 
 /** Sort direction for the results list. */
 export type SortOrder = 'newest' | 'oldest';

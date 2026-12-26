@@ -1,13 +1,22 @@
 import { useId, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { FiCheckSquare, FiCopy, FiDownload, FiSquare } from 'react-icons/fi';
-import type { AnalysisResult, ResultTab } from '@/lib/analysis/types';
+import { FiCheck, FiCheckSquare, FiCopy, FiDownload, FiEye, FiEyeOff, FiSquare } from 'react-icons/fi';
+import type { AnalysisResult, ConnectionUser, ResultTab, SnapshotDiff } from '@/lib/analysis/types';
 import { filterAndSort } from '@/lib/analysis/parsers';
+import {
+    loadIgnoredSet,
+    loadReviewedSet,
+    normalizeHandle,
+    saveIgnoredSet,
+    saveReviewedSet,
+} from '@/lib/analysis/preferences';
 import { exportAllAsZip, exportCsv } from '@/lib/export';
 import { useI18n } from '@/context/useI18n';
 import SearchInput from './SearchInput';
 import SortToggle from './SortToggle';
 import UserCard from './UserCard';
+
+const PAGE_SIZE = 120;
 
 export interface ResultsPanelTheme {
     /** Classes for the wrapping card. */
@@ -43,50 +52,147 @@ export interface ResultsPanelTheme {
 interface Props {
     result: AnalysisResult;
     theme: ResultsPanelTheme;
+    diff?: SnapshotDiff | null;
 }
 
-/** Tabs + search + sort + results grid, shared by both platforms. */
-export default function ResultsPanel({ result, theme }: Props) {
+/** Tabs + search + sort + whitelist/reviewed filters + paginated results grid. */
+export default function ResultsPanel({ result, theme, diff }: Props) {
     const { t } = useI18n();
     const [activeTab, setActiveTab] = useState<ResultTab>('nonFollowbacks');
     const [query, setQuery] = useState('');
     const [order, setOrder] = useState<'newest' | 'oldest'>('newest');
     const [selected, setSelected] = useState<Set<string>>(new Set());
+    const [ignoredSet, setIgnoredSet] = useState<Set<string>>(() => loadIgnoredSet(theme.platform));
+    const [reviewedSet, setReviewedSet] = useState<Set<string>>(() =>
+        loadReviewedSet(theme.platform),
+    );
+    const [hideIgnored, setHideIgnored] = useState(true);
+    const [hideReviewed, setHideReviewed] = useState(false);
+    const [dateFrom, setDateFrom] = useState('');
+    const [dateTo, setDateTo] = useState('');
+    const [limit, setLimit] = useState(PAGE_SIZE);
     const [copied, setCopied] = useState(false);
     const [zipBusy, setZipBusy] = useState(false);
     const [popupBlocked, setPopupBlocked] = useState(false);
     const panelId = useId();
     const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
-    const tabs: Array<{ id: ResultTab; label: string }> = [
-        { id: 'nonFollowbacks', label: t('tab.notFollowingBack') },
-        { id: 'notFollowingBack', label: t('tab.youDontFollowBack') },
-        { id: 'followers', label: t('tab.followers') },
-        { id: 'following', label: t('tab.following') },
-        { id: 'mutuals', label: t('tab.mutuals') },
-        { id: 'fans', label: t('tab.fans') },
-    ];
+    const tabs = useMemo<Array<{ id: ResultTab; label: string }>>(() => {
+        const base: Array<{ id: ResultTab; label: string }> = [
+            { id: 'nonFollowbacks', label: t('tab.notFollowingBack') },
+            { id: 'notFollowingBack', label: t('tab.youDontFollowBack') },
+            { id: 'followers', label: t('tab.followers') },
+            { id: 'following', label: t('tab.following') },
+            { id: 'mutuals', label: t('tab.mutuals') },
+            { id: 'fans', label: t('tab.fans') },
+        ];
+        const extras = result.extraLists;
+        if (extras?.pendingRequests?.length) {
+            base.push({ id: 'pendingRequests', label: t('tab.pendingRequests') });
+        }
+        if (extras?.recentlyUnfollowed?.length) {
+            base.push({ id: 'recentlyUnfollowed', label: t('tab.recentlyUnfollowed') });
+        }
+        if (extras?.closeFriends?.length) {
+            base.push({ id: 'closeFriends', label: t('tab.closeFriends') });
+        }
+        if (extras?.blockedProfiles?.length) {
+            base.push({ id: 'blockedProfiles', label: t('tab.blockedProfiles') });
+        }
+        if (extras?.hideStoryFrom?.length) {
+            base.push({ id: 'hideStoryFrom', label: t('tab.hideStoryFrom') });
+        }
+        return base;
+    }, [result.extraLists, t]);
 
-    const listFor = (tab: ResultTab) =>
-        tab === 'mutuals'
-            ? result.insights.mutuals
-            : tab === 'fans'
-              ? result.insights.fans
-              : result[tab];
+    const listFor = (tab: ResultTab): ConnectionUser[] => {
+        switch (tab) {
+            case 'mutuals':
+                return result.insights.mutuals;
+            case 'fans':
+                return result.insights.fans;
+            case 'pendingRequests':
+                return result.extraLists?.pendingRequests ?? [];
+            case 'recentlyUnfollowed':
+                return result.extraLists?.recentlyUnfollowed ?? [];
+            case 'closeFriends':
+                return result.extraLists?.closeFriends ?? [];
+            case 'blockedProfiles':
+                return result.extraLists?.blockedProfiles ?? [];
+            case 'hideStoryFrom':
+                return result.extraLists?.hideStoryFrom ?? [];
+            default:
+                return result[tab];
+        }
+    };
 
-    const list = listFor(activeTab);
-    const visible = useMemo(
-        () => filterAndSort(list, query, order),
-        [list, query, order],
+    const rawList = listFor(activeTab);
+    const filteredBase = useMemo(
+        () => filterAndSort(rawList, query, order),
+        [rawList, query, order],
     );
 
+    const dateFiltered = useMemo(() => {
+        if (!dateFrom && !dateTo) return filteredBase;
+        const fromMs = dateFrom ? new Date(`${dateFrom}T00:00:00`).getTime() : 0;
+        const toMs = dateTo ? new Date(`${dateTo}T23:59:59.999`).getTime() : Infinity;
+        return filteredBase.filter((u) => {
+            if (!u.timestamp) return false;
+            return u.timestamp >= fromMs && u.timestamp <= toMs;
+        });
+    }, [filteredBase, dateFrom, dateTo]);
+
+    const visible = useMemo(() => {
+        return dateFiltered.filter((u) => {
+            const handle = normalizeHandle(u.username);
+            if (hideIgnored && ignoredSet.has(handle)) return false;
+            if (hideReviewed && reviewedSet.has(handle)) return false;
+            return true;
+        });
+    }, [dateFiltered, hideIgnored, hideReviewed, ignoredSet, reviewedSet]);
+
+    const hiddenCount = dateFiltered.filter((u) =>
+        ignoredSet.has(normalizeHandle(u.username)),
+    ).length;
+    const reviewedCount = dateFiltered.filter((u) =>
+        reviewedSet.has(normalizeHandle(u.username)),
+    ).length;
+    const paged = useMemo(() => visible.slice(0, limit), [visible, limit]);
+
     const rowKey = (u: { username: string; href: string }) => `${u.username}::${u.href}`;
+
+    const switchTab = (tab: ResultTab) => {
+        setActiveTab(tab);
+        setLimit(PAGE_SIZE);
+    };
 
     const toggleSelect = (key: string) => {
         setSelected((prev) => {
             const next = new Set(prev);
             if (next.has(key)) next.delete(key);
             else next.add(key);
+            return next;
+        });
+    };
+
+    const toggleIgnore = (username: string) => {
+        const handle = normalizeHandle(username);
+        setIgnoredSet((prev) => {
+            const next = new Set(prev);
+            if (next.has(handle)) next.delete(handle);
+            else next.add(handle);
+            saveIgnoredSet(theme.platform, next);
+            return next;
+        });
+    };
+
+    const toggleReviewed = (username: string) => {
+        const handle = normalizeHandle(username);
+        setReviewedSet((prev) => {
+            const next = new Set(prev);
+            if (next.has(handle)) next.delete(handle);
+            else next.add(handle);
+            saveReviewedSet(theme.platform, next);
             return next;
         });
     };
@@ -106,8 +212,14 @@ export default function ResultsPanel({ result, theme }: Props) {
         });
     };
 
+    const selectedVisible = useMemo(
+        () => visible.filter((u) => selected.has(rowKey(u))),
+        [visible, selected],
+    );
+
     const handleCopy = async () => {
-        const usernames = visible.map((u) => u.username).join('\n');
+        const target = selectedVisible.length > 0 ? selectedVisible : visible;
+        const usernames = target.map((u) => u.username).join('\n');
         try {
             await navigator.clipboard.writeText(usernames);
             setCopied(true);
@@ -118,20 +230,21 @@ export default function ResultsPanel({ result, theme }: Props) {
     };
 
     const handleExportCsv = () => {
-        exportCsv(visible, `${theme.platform}-${activeTab}.csv`);
+        const target = selectedVisible.length > 0 ? selectedVisible : visible;
+        exportCsv(target, `${theme.platform}-${activeTab}.csv`);
     };
 
     const handleExportZip = async () => {
         setZipBusy(true);
         try {
-            await exportAllAsZip(result, theme.platform);
+            await exportAllAsZip(result, theme.platform, diff);
         } finally {
             setZipBusy(false);
         }
     };
 
     const handleOpenSelected = () => {
-        const targets = visible.filter((u) => selected.has(rowKey(u)) && u.href);
+        const targets = selectedVisible.filter((u) => u.href);
         const blocked = targets.some(
             (u) => !window.open(u.href, '_blank', 'noopener,noreferrer'),
         );
@@ -158,7 +271,7 @@ export default function ResultsPanel({ result, theme }: Props) {
                                     aria-selected={active}
                                     aria-controls={`${panelId}-panel`}
                                     tabIndex={active ? 0 : -1}
-                                    onClick={() => setActiveTab(tab.id)}
+                                    onClick={() => switchTab(tab.id)}
                                     onKeyDown={(e) => {
                                         if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
                                             e.preventDefault();
@@ -168,14 +281,14 @@ export default function ResultsPanel({ result, theme }: Props) {
                                             const delta = e.key === 'ArrowRight' ? 1 : -1;
                                             const next =
                                                 tabs[(index + delta + tabs.length) % tabs.length];
-                                            setActiveTab(next.id);
+                                            switchTab(next.id);
                                             tabRefs.current[next.id]?.focus();
                                         }
                                     }}
                                     ref={(el) => {
                                         tabRefs.current[tab.id] = el;
                                     }}
-                                    className={`rounded-xl px-5 py-2.5 text-sm font-bold transition-all ${
+                                    className={`rounded-xl px-4 py-2 text-sm font-bold transition-all ${
                                         active ? theme.tabActiveClassName : theme.tabInactiveClassName
                                     }`}
                                 >
@@ -188,13 +301,19 @@ export default function ResultsPanel({ result, theme }: Props) {
                     <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
                         <SearchInput
                             value={query}
-                            onChange={setQuery}
+                            onChange={(val) => {
+                                setQuery(val);
+                                setLimit(PAGE_SIZE);
+                            }}
                             placeholder={t('search.placeholder')}
                             className={theme.searchClassName}
                         />
                         <SortToggle
                             value={order}
-                            onChange={setOrder}
+                            onChange={(val) => {
+                                setOrder(val);
+                                setLimit(PAGE_SIZE);
+                            }}
                             layoutId={theme.sortLayoutId}
                             accentClassName={theme.sortAccentClassName}
                             activeTextClassName={theme.sortActiveTextClassName}
@@ -202,7 +321,7 @@ export default function ResultsPanel({ result, theme }: Props) {
                     </div>
                 </div>
 
-                {/* Action toolbar: select-all + copy + export */}
+                {/* Action toolbar: select-all + whitelist filter + copy + export */}
                 <div className="mt-4 flex flex-wrap items-center gap-2">
                     <button
                         type="button"
@@ -212,13 +331,72 @@ export default function ResultsPanel({ result, theme }: Props) {
                         {allVisibleSelected ? <FiCheckSquare /> : <FiSquare />}
                         {t('results.selectAll')}
                     </button>
-                    {selected.size > 0 && (
+                    {ignoredSet.size > 0 && (
+                        <button
+                            type="button"
+                            onClick={() => setHideIgnored((v) => !v)}
+                            className="inline-flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-2 text-xs font-bold text-amber-700 transition-colors hover:bg-amber-100/70 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300"
+                        >
+                            {hideIgnored ? <FiEye /> : <FiEyeOff />}
+                            {hideIgnored
+                                ? `${t('results.showIgnored')} (${hiddenCount})`
+                                : `${t('results.hideIgnored')} (${ignoredSet.size})`}
+                        </button>
+                    )}
+                    {reviewedSet.size > 0 && (
+                        <button
+                            type="button"
+                            onClick={() => setHideReviewed((v) => !v)}
+                            className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-2 text-xs font-bold text-emerald-700 transition-colors hover:bg-emerald-100/70 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-300"
+                        >
+                            <FiCheck />
+                            {hideReviewed
+                                ? `${t('results.showReviewed')} (${reviewedCount})`
+                                : `${t('results.hideReviewed')} (${reviewedCount})`}
+                        </button>
+                    )}
+                    <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs dark:border-white/10">
+                        <input
+                            type="date"
+                            value={dateFrom}
+                            onChange={(e) => {
+                                setDateFrom(e.target.value);
+                                setLimit(PAGE_SIZE);
+                            }}
+                            aria-label={t('results.dateFrom')}
+                            className="bg-transparent text-[11px] font-semibold text-slate-600 outline-none dark:text-slate-300"
+                        />
+                        <span className="text-slate-400">–</span>
+                        <input
+                            type="date"
+                            value={dateTo}
+                            onChange={(e) => {
+                                setDateTo(e.target.value);
+                                setLimit(PAGE_SIZE);
+                            }}
+                            aria-label={t('results.dateTo')}
+                            className="bg-transparent text-[11px] font-semibold text-slate-600 outline-none dark:text-slate-300"
+                        />
+                        {(dateFrom || dateTo) && (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setDateFrom('');
+                                    setDateTo('');
+                                }}
+                                className="ml-1 font-bold text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                            >
+                                ×
+                            </button>
+                        )}
+                    </div>
+                    {selectedVisible.length > 0 && (
                         <button
                             type="button"
                             onClick={handleOpenSelected}
                             className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
                         >
-                            {t('results.openSelected')} ({selected.size})
+                            {t('results.openSelected')} ({selectedVisible.length})
                         </button>
                     )}
                     {popupBlocked && (
@@ -232,7 +410,11 @@ export default function ResultsPanel({ result, theme }: Props) {
                         className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
                     >
                         <FiCopy />
-                        {copied ? t('common.copied') : t('results.copyAll')}
+                        {copied
+                            ? t('common.copied')
+                            : selectedVisible.length > 0
+                              ? `${t('results.copySelected')} (${selectedVisible.length})`
+                              : t('results.copyAll')}
                     </button>
                     <button
                         type="button"
@@ -261,8 +443,9 @@ export default function ResultsPanel({ result, theme }: Props) {
                 aria-labelledby={`${panelId}-tab-${activeTab}`}
             >
                 <div className={theme.gridClassName}>
-                    {visible.map((user) => {
+                    {paged.map((user) => {
                         const key = rowKey(user);
+                        const handle = normalizeHandle(user.username);
                         return (
                             <UserCard
                                 key={key}
@@ -273,10 +456,28 @@ export default function ResultsPanel({ result, theme }: Props) {
                                 selectable
                                 selected={selected.has(key)}
                                 onToggleSelect={() => toggleSelect(key)}
+                                ignored={ignoredSet.has(handle)}
+                                onToggleIgnore={() => toggleIgnore(user.username)}
+                                reviewed={reviewedSet.has(handle)}
+                                onToggleReviewed={() => toggleReviewed(user.username)}
                             />
                         );
                     })}
                 </div>
+
+                {visible.length > paged.length && (
+                    <div className="mt-8 flex flex-col items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={() => setLimit((prev) => prev + PAGE_SIZE)}
+                            className="rounded-2xl border border-slate-200 bg-white px-6 py-2.5 text-sm font-bold text-slate-700 shadow-sm transition-all hover:shadow-md active:scale-95 dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
+                        >
+                            {t('results.loadMore', {
+                                remaining: visible.length - paged.length,
+                            })}
+                        </button>
+                    </div>
+                )}
 
                 {visible.length === 0 && (
                     <div className="py-20 text-center">
@@ -285,13 +486,13 @@ export default function ResultsPanel({ result, theme }: Props) {
                 )}
             </div>
 
-            {selected.size > 0 && (
+            {selectedVisible.length > 0 && (
                 <motion.div
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     className="border-t border-slate-100 px-8 py-3 text-xs font-bold text-slate-500 dark:border-white/5"
                 >
-                    {t('results.selected', { count: selected.size })}
+                    {t('results.selected', { count: selectedVisible.length })}
                 </motion.div>
             )}
         </div>

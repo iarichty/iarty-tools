@@ -1,4 +1,5 @@
 
+import CommandPalette from '@/components/CommandPalette';
 import Footer from '@/components/Footer';
 import Navbar from '@/components/Navbar';
 import type { ReactNode } from 'react';
@@ -11,6 +12,7 @@ const MainLayout = ({ children }: Props) => {
     return (
         <div className="min-h-screen">
             <Navbar />
+            <CommandPalette />
             <main className="flex-1">
                 {children}
             </main>

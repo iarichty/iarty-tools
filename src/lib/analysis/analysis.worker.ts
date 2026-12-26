@@ -20,12 +20,15 @@ import {
 } from './parsers';
 import type {
     AnalysisResult,
+    ConnectionUser,
+    ExtraConnectionLists,
     InstagramRawUser,
     ThreadsRawUser,
     TikTokRawData,
     XRawAccount,
     XRawEntry,
 } from './types';
+import { instagramUsernameFromHref, normalizeInstagramHref } from './parsers';
 
 /** Loaded lazily so the (large) ZIP library is code-split out of the main bundle. */
 async function loadJSZip() {
@@ -51,6 +54,42 @@ export type WorkerResponse =
 /** Instagram may split followers across `followers_1.json`, `followers_2.json`, ... */
 const FOLLOWING_FILE = /(^|\/)following\.json$/i;
 const FOLLOWERS_FILE = /followers_\d+\.json$/i;
+const IG_PENDING_FILE = /(^|\/)pending_follow_requests\.json$/i;
+const IG_RECENTLY_UNFOLLOWED_FILE = /(^|\/)recently_unfollowed_profiles\.json$/i;
+const IG_CLOSE_FRIENDS_FILE = /(^|\/)close_friends\.json$/i;
+const IG_BLOCKED_FILE = /(^|\/)blocked_profiles\.json$/i;
+const IG_HIDE_STORY_FILE = /(^|\/)hide_story_from\.json$/i;
+
+function normalizeMetaExtraList(raw: unknown): ConnectionUser[] {
+    const items: InstagramRawUser[] = [];
+    if (Array.isArray(raw)) {
+        items.push(...(raw as InstagramRawUser[]));
+    } else if (raw && typeof raw === 'object') {
+        for (const val of Object.values(raw as Record<string, unknown>)) {
+            if (Array.isArray(val)) {
+                items.push(...(val as InstagramRawUser[]));
+            }
+        }
+    }
+    const seen = new Set<string>();
+    const users: ConnectionUser[] = [];
+    for (const entry of items) {
+        const s = entry?.string_list_data?.[0];
+        if (!s) continue;
+        const href = normalizeInstagramHref(s.href ?? '');
+        const username = (s.value || instagramUsernameFromHref(href)).trim();
+        if (!username) continue;
+        const key = username.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        users.push({
+            username,
+            href: href || `https://www.instagram.com/${username}/`,
+            timestamp: typeof s.timestamp === 'number' && s.timestamp > 0 ? s.timestamp * 1000 : 0,
+        });
+    }
+    return users;
+}
 
 const MAX_UNCOMPRESSED_BYTES = 300 * 1024 * 1024;
 const textEncoder = new TextEncoder();
@@ -79,6 +118,30 @@ async function readZipEntryText(
     return text;
 }
 
+function detectOtherPlatformHint(
+    zip: { file: (pattern: RegExp) => unknown[] },
+    expected: AnalysisPlatform,
+): string | null {
+    const hasTikTok = zip.file(/user_data_tiktok\.json$/i).length > 0;
+    const hasX =
+        zip.file(/(^|\/)follower\.js$/i).length > 0 &&
+        zip.file(/(^|\/)following\.js$/i).length > 0;
+    const hasMeta =
+        zip.file(/(^|\/)following\.json$/i).length > 0 &&
+        zip.file(/followers_\d+\.json$/i).length > 0;
+
+    if (expected !== 'tiktok' && hasTikTok) {
+        return ' This looks like a TikTok export — try the TikTok Analyzer (/tiktok).';
+    }
+    if (expected !== 'x' && hasX) {
+        return ' This looks like an X (Twitter) archive — try the X Analyzer (/x).';
+    }
+    if (expected !== 'instagram' && expected !== 'threads' && hasMeta) {
+        return ' This looks like an Instagram/Threads export — try /instagram or /threads.';
+    }
+    return null;
+}
+
 async function parseInstagramZip(
     buffer: ArrayBuffer,
     onProgress: (stage: WorkerStage, percent: number) => void,
@@ -90,8 +153,9 @@ async function parseInstagramZip(
 
     const followingFile = zip.file(FOLLOWING_FILE)[0];
     if (!followingFile) {
+        const hint = detectOtherPlatformHint(zip, 'instagram') ?? '';
         throw new AnalysisError(
-            'Invalid file structure. Make sure you uploaded the ZIP exported by Instagram.',
+            'Invalid file structure. Make sure you uploaded the ZIP exported by Instagram.' + hint,
         );
     }
 
@@ -119,6 +183,31 @@ async function parseInstagramZip(
     const merged = mergeInstagramResults(
         followerChunks.map((chunk) => analyzeInstagram(chunk, following)),
     );
+
+    // Optional Meta Accounts Center extra lists (best-effort; never fail analysis).
+    const extraSpecs: Array<{ key: keyof ExtraConnectionLists; pattern: RegExp }> = [
+        { key: 'pendingRequests', pattern: IG_PENDING_FILE },
+        { key: 'recentlyUnfollowed', pattern: IG_RECENTLY_UNFOLLOWED_FILE },
+        { key: 'closeFriends', pattern: IG_CLOSE_FRIENDS_FILE },
+        { key: 'blockedProfiles', pattern: IG_BLOCKED_FILE },
+        { key: 'hideStoryFrom', pattern: IG_HIDE_STORY_FILE },
+    ];
+    const extraLists: ExtraConnectionLists = {};
+    for (const spec of extraSpecs) {
+        const match = zip.file(spec.pattern)[0];
+        if (!match) continue;
+        try {
+            const raw = JSON.parse(await readZipEntryText(match, budget));
+            const list = normalizeMetaExtraList(raw);
+            if (list.length > 0) extraLists[spec.key] = list;
+        } catch {
+            // Malformed optional file should not abort main analysis.
+        }
+    }
+    if (Object.keys(extraLists).length > 0) {
+        merged.extraLists = extraLists;
+    }
+
     onProgress('parsing', 100);
     return merged;
 }
@@ -133,8 +222,9 @@ async function parseTikTokZip(
     onProgress('unzipping', 50);
     const jsonFile = zip.file(/user_data_tiktok\.json$/i)[0];
     if (!jsonFile) {
+        const hint = detectOtherPlatformHint(zip, 'tiktok') ?? '';
         throw new AnalysisError(
-            "File 'user_data_tiktok.json' was not found inside the ZIP.",
+            "File 'user_data_tiktok.json' was not found inside the ZIP." + hint,
         );
     }
     const budget: ZipBudget = { declaredBytes: 0, actualBytes: 0 };
@@ -164,8 +254,9 @@ async function parseThreadsZip(
     const followingFile = zip.file(FOLLOWING_FILE)[0];
     const followersFiles = zip.file(FOLLOWERS_FILE);
     if (!followingFile || followersFiles.length === 0) {
+        const hint = detectOtherPlatformHint(zip, 'threads') ?? '';
         throw new AnalysisError(
-            'Invalid file structure. Upload the ZIP you exported from your Threads (Accounts Center) data download.',
+            'Invalid file structure. Upload the ZIP you exported from your Threads (Accounts Center) data download.' + hint,
         );
     }
 
@@ -210,8 +301,9 @@ async function parseXZip(
     const followerFile = zip.file(X_FOLLOWER_FILE)[0];
     const followingFile = zip.file(X_FOLLOWING_FILE)[0];
     if (!followerFile || !followingFile) {
+        const hint = detectOtherPlatformHint(zip, 'x') ?? '';
         throw new AnalysisError(
-            "Could not find 'follower.js' / 'following.js'. Upload the ZIP downloaded from X (Settings → Your account → Download an archive).",
+            "Could not find 'follower.js' / 'following.js'. Upload the ZIP downloaded from X (Settings → Your account → Download an archive)." + hint,
         );
     }
 

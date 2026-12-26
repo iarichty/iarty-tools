@@ -1,9 +1,10 @@
 /**
  * Client-side result exporters: CSV, multi-file ZIP and a shareable summary
- * image. Everything runs in the browser; nothing is uploaded.
+ * image (standard 1000x560 or IG Story 9:16 1080x1920). Everything runs in the
+ * browser; nothing is uploaded.
  */
 import { toCsv } from '@/lib/analysis/parsers';
-import type { AnalysisResult, ConnectionUser } from '@/lib/analysis/types';
+import type { AnalysisResult, ConnectionUser, SnapshotDiff } from '@/lib/analysis/types';
 
 /** Trigger a browser download for a Blob. */
 export function downloadBlob(blob: Blob, filename: string): void {
@@ -24,30 +25,58 @@ export function exportCsv(users: ConnectionUser[], filename: string): void {
     downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8;' }), filename);
 }
 
-/** The named lists we can bundle into a single ZIP download. */
-const LIST_LABELS: Array<{ key: keyof AnalysisResult; file: string }> = [
-    { key: 'followers', file: 'followers.csv' },
-    { key: 'following', file: 'following.csv' },
-    { key: 'nonFollowbacks', file: 'not-following-back.csv' },
-    { key: 'notFollowingBack', file: 'you-dont-follow-back.csv' },
-];
+/** Export a JSON string as a downloadable file. */
+export function exportJsonFile(jsonText: string, filename: string): void {
+    downloadBlob(new Blob([jsonText], { type: 'application/json;charset=utf-8;' }), filename);
+}
 
-/** Export every result list as a ZIP of CSVs (async: loads JSZip on demand). */
+/** Export every result list (including mutuals, fans, optional extras & diff) as a ZIP of CSVs. */
 export async function exportAllAsZip(
     result: AnalysisResult,
     platform: string,
+    diff?: SnapshotDiff | null,
 ): Promise<void> {
     const { default: JSZip } = await import('jszip');
     const zip = new JSZip();
 
-    for (const { key, file } of LIST_LABELS) {
-        const users = result[key];
-        if (Array.isArray(users)) {
-            zip.file(file, '\uFEFF' + toCsv(users as ConnectionUser[]));
-        }
+    const lists: Array<{ file: string; users: ConnectionUser[] }> = [
+        { file: 'followers.csv', users: result.followers },
+        { file: 'following.csv', users: result.following },
+        { file: 'not-following-back.csv', users: result.nonFollowbacks },
+        { file: 'you-dont-follow-back.csv', users: result.notFollowingBack },
+        { file: 'mutuals.csv', users: result.insights.mutuals },
+        { file: 'fans.csv', users: result.insights.fans },
+    ];
+
+    if (result.extraLists?.pendingRequests?.length) {
+        lists.push({ file: 'pending-requests.csv', users: result.extraLists.pendingRequests });
+    }
+    if (result.extraLists?.recentlyUnfollowed?.length) {
+        lists.push({ file: 'recently-unfollowed.csv', users: result.extraLists.recentlyUnfollowed });
+    }
+    if (result.extraLists?.closeFriends?.length) {
+        lists.push({ file: 'close-friends.csv', users: result.extraLists.closeFriends });
+    }
+    if (result.extraLists?.blockedProfiles?.length) {
+        lists.push({ file: 'blocked-profiles.csv', users: result.extraLists.blockedProfiles });
+    }
+    if (result.extraLists?.hideStoryFrom?.length) {
+        lists.push({ file: 'hide-story-from.csv', users: result.extraLists.hideStoryFrom });
     }
 
-    // A small readme so the bundle is self-explanatory.
+    if (diff) {
+        lists.push(
+            { file: 'diff-unfollowed-you.csv', users: diff.unfollowedYou },
+            { file: 'diff-new-followers.csv', users: diff.newFollowers },
+            { file: 'diff-you-unfollowed.csv', users: diff.youUnfollowed },
+            { file: 'diff-you-now-follow.csv', users: diff.youNowFollow },
+        );
+    }
+
+    for (const { file, users } of lists) {
+        zip.file(file, '\uFEFF' + toCsv(users));
+    }
+
     zip.file(
         'README.txt',
         `IARTY Tools export (${platform})\n` +
@@ -59,19 +88,21 @@ export async function exportAllAsZip(
     downloadBlob(blob, `${platform}-iarty-export.zip`);
 }
 
+export type SummaryImageFormat = 'standard' | 'story';
+
 /**
- * Render an off-screen DOM node to a PNG and download it.
- *
- * We avoid an HTML-to-canvas dependency by drawing a self-contained summary
- * card directly onto a canvas — reliable and dependency-free.
+ * Render a self-contained summary card directly onto a canvas (PNG) and download it.
+ * Supports `standard` (1000x560 landscape) and `story` (1080x1920 9:16 vertical).
  */
 export function exportSummaryImage(
     platform: string,
     result: AnalysisResult,
+    format: SummaryImageFormat = 'standard',
 ): void {
-    const width = 1000;
-    const height = 560;
-    const scale = 2; // Retina-sharp output.
+    const isStory = format === 'story';
+    const width = isStory ? 1080 : 1000;
+    const height = isStory ? 1920 : 560;
+    const scale = isStory ? 1 : 2;
     const canvas = document.createElement('canvas');
     canvas.width = width * scale;
     canvas.height = height * scale;
@@ -86,54 +117,133 @@ export function exportSummaryImage(
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, width, height);
 
-    // Header.
+    const padX = isStory ? 72 : 60;
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 40px Inter, system-ui, sans-serif';
-    ctx.fillText('IARTY Tools', 60, 90);
+    ctx.font = `bold ${isStory ? 56 : 40}px Inter, system-ui, sans-serif`;
+    ctx.fillText('IARTY Tools', padX, isStory ? 140 : 90);
 
     ctx.fillStyle = '#a855f7';
-    ctx.font = '600 22px Inter, system-ui, sans-serif';
-    ctx.fillText(`${platform.toUpperCase()} · connection report`, 60, 128);
+    ctx.font = `600 ${isStory ? 30 : 22}px Inter, system-ui, sans-serif`;
+    ctx.fillText(`${platform.toUpperCase()} · connection report`, padX, isStory ? 194 : 128);
 
-    const cards: Array<{ label: string; value: number; color: string }> = [
-        { label: 'Followers', value: result.followers.length, color: '#60a5fa' },
-        { label: 'Following', value: result.following.length, color: '#c084fc' },
-        { label: 'Not Following Back', value: result.nonFollowbacks.length, color: '#f87171' },
-        { label: "You Don't Follow Back", value: result.notFollowingBack.length, color: '#fb923c' },
+    const ratio =
+        result.following.length > 0
+            ? (result.followers.length / result.following.length).toFixed(2)
+            : '0.00';
+
+    const cards: Array<{ label: string; value: string; color: string }> = [
+        { label: 'Followers', value: result.followers.length.toLocaleString('en-US'), color: '#60a5fa' },
+        { label: 'Following', value: result.following.length.toLocaleString('en-US'), color: '#c084fc' },
+        { label: 'Not Following Back', value: result.nonFollowbacks.length.toLocaleString('en-US'), color: '#f87171' },
+        { label: "You Don't Follow Back", value: result.notFollowingBack.length.toLocaleString('en-US'), color: '#fb923c' },
     ];
 
-    const cardW = 415;
-    const cardH = 150;
-    const gapX = 50;
-    const gapY = 40;
-    const startX = 60;
-    const startY = 200;
+    if (isStory) {
+        cards.push(
+            { label: 'Mutuals', value: result.insights.mutuals.length.toLocaleString('en-US'), color: '#ec4899' },
+            { label: 'Follower Ratio', value: ratio, color: '#38bdf8' },
+        );
 
-    cards.forEach((card, i) => {
-        const col = i % 2;
-        const row = Math.floor(i / 2);
-        const x = startX + col * (cardW + gapX);
-        const y = startY + row * (cardH + gapY);
+        const cardW = (width - padX * 2 - 40) / 2;
+        const cardH = 220;
+        const startY = 300;
+        cards.forEach((card, i) => {
+            const col = i % 2;
+            const row = Math.floor(i / 2);
+            const x = padX + col * (cardW + 40);
+            const y = startY + row * (cardH + 40);
+            ctx.fillStyle = 'rgba(255,255,255,0.04)';
+            roundRect(ctx, x, y, cardW, cardH, 32);
+            ctx.fill();
 
-        ctx.fillStyle = 'rgba(255,255,255,0.04)';
-        roundRect(ctx, x, y, cardW, cardH, 24);
-        ctx.fill();
+            ctx.fillStyle = card.color;
+            ctx.font = '800 76px Inter, system-ui, sans-serif';
+            ctx.fillText(card.value, x + 36, y + 118);
 
-        ctx.fillStyle = card.color;
-        ctx.font = '800 64px Inter, system-ui, sans-serif';
-        ctx.fillText(card.value.toLocaleString('en-US'), x + 30, y + 90);
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '600 24px Inter, system-ui, sans-serif';
+            ctx.fillText(card.label, x + 36, y + 168);
+        });
 
-        ctx.fillStyle = '#94a3b8';
-        ctx.font = '600 20px Inter, system-ui, sans-serif';
-        ctx.fillText(card.label, x + 30, y + 125);
-    });
+        // Growth sparkline panel
+        const growth = result.insights.growth;
+        if (growth.length >= 2) {
+            const boxX = padX;
+            const boxY = 1120;
+            const boxW = width - padX * 2;
+            const boxH = 420;
+            ctx.fillStyle = 'rgba(255,255,255,0.04)';
+            roundRect(ctx, boxX, boxY, boxW, boxH, 32);
+            ctx.fill();
 
-    ctx.fillStyle = '#64748b';
-    ctx.font = '500 18px Inter, system-ui, sans-serif';
-    ctx.fillText('Processed 100% locally in the browser · tools.iarty.biz.id', 60, height - 40);
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '700 24px Inter, system-ui, sans-serif';
+            ctx.fillText('FOLLOWER GROWTH', boxX + 36, boxY + 56);
+
+            const max = Math.max(...growth.map((g) => g.count), 1);
+            const chartX = boxX + 36;
+            const chartY = boxY + 96;
+            const chartW = boxW - 72;
+            const chartH = 250;
+            const slot = chartW / growth.length;
+            const barW = Math.max(4, slot * 0.62);
+
+            growth.forEach((g, i) => {
+                const bh = Math.max(4, (g.count / max) * chartH);
+                const x = chartX + i * slot + (slot - barW) / 2;
+                const y = chartY + (chartH - bh);
+                ctx.fillStyle = '#a855f7';
+                roundRect(ctx, x, y, barW, bh, Math.min(6, barW / 2));
+                ctx.fill();
+            });
+
+            ctx.fillStyle = '#64748b';
+            ctx.font = '500 20px Inter, system-ui, sans-serif';
+            ctx.fillText(growth[0].month, chartX, boxY + boxH - 30);
+            const lastLabel = growth[growth.length - 1].month;
+            ctx.fillText(lastLabel, chartX + chartW - ctx.measureText(lastLabel).width, boxY + boxH - 30);
+        }
+
+        ctx.fillStyle = '#64748b';
+        ctx.font = '500 24px Inter, system-ui, sans-serif';
+        ctx.fillText('Processed 100% locally · tools.iarty.biz.id', padX, height - 80);
+    } else {
+        const cardW = 415;
+        const cardH = 150;
+        const gapX = 50;
+        const gapY = 40;
+        const startY = 200;
+
+        cards.forEach((card, i) => {
+            const col = i % 2;
+            const row = Math.floor(i / 2);
+            const x = padX + col * (cardW + gapX);
+            const y = startY + row * (cardH + gapY);
+
+            ctx.fillStyle = 'rgba(255,255,255,0.04)';
+            roundRect(ctx, x, y, cardW, cardH, 24);
+            ctx.fill();
+
+            ctx.fillStyle = card.color;
+            ctx.font = '800 64px Inter, system-ui, sans-serif';
+            ctx.fillText(card.value, x + 30, y + 90);
+
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '600 20px Inter, system-ui, sans-serif';
+            ctx.fillText(card.label, x + 30, y + 125);
+        });
+
+        ctx.fillStyle = '#64748b';
+        ctx.font = '500 18px Inter, system-ui, sans-serif';
+        ctx.fillText(
+            `Mutuals: ${result.insights.mutuals.length} · Ratio: ${ratio} · tools.iarty.biz.id`,
+            padX,
+            height - 40,
+        );
+    }
 
     canvas.toBlob((blob) => {
-        if (blob) downloadBlob(blob, `${platform}-summary.png`);
+        if (blob) downloadBlob(blob, `${platform}-summary-${format}.png`);
     }, 'image/png');
 }
 
