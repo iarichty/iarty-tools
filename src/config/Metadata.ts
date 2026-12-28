@@ -99,7 +99,7 @@ const MetadataConfig: MetadataConfigType = {
         title: "IARTY Tools — Social Media Analytics & Developer Utilities",
         description:
             "Analyze Instagram, TikTok, Threads & X exports locally plus 19 free developer utilities. Zero uploads, 100% browser-based.",
-        locale: "id_ID",
+        locale: "en_US",
         images: [
             {
                 // Open Graph requires an absolute URL.

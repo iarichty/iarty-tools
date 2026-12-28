@@ -95,8 +95,9 @@ export default function HelmetContainer({ children, title, description, path, fa
             <meta name="description" content={seoDesc} />
             <meta name="keywords" content={MetadataConfig.keywords.join(', ')} />
             <meta name="author" content={authors.name} />
-            <link rel="canonical" href={canonical} />
-            {alternates.languages &&
+            {!noindex && <link rel="canonical" href={canonical} />}
+            {!noindex &&
+                alternates.languages &&
                 Object.entries(alternates.languages).map(([lang, href]) => (
                     <link key={lang} rel="alternate" hrefLang={lang} href={path ? `${href}${path}` : href} />
                 ))}

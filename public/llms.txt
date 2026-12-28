@@ -11,6 +11,7 @@ Full context: https://tools.iarty.biz.id/llms-full.txt
 - [TikTok Analyzer](https://tools.iarty.biz.id/tiktok) ([Guide](https://tools.iarty.biz.id/tiktok/how-analyze-works))
 - [Threads Analyzer](https://tools.iarty.biz.id/threads) ([Guide](https://tools.iarty.biz.id/threads/how-analyze-works))
 - [X (Twitter) Analyzer](https://tools.iarty.biz.id/x) ([Guide](https://tools.iarty.biz.id/x/how-analyze-works))
+- [Compare Snapshots](https://tools.iarty.biz.id/compare): Compare two social media export snapshots locally.
 
 ## Developer Utilities (19 Tools)
 - [All Developer Tools](https://tools.iarty.biz.id/developer)

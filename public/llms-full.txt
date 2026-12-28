@@ -11,6 +11,7 @@
 2. **TikTok** (`/tiktok`, `/tiktok/how-analyze-works`): Analyze TikTok export for follower/following relationships.
 3. **Threads** (`/threads`, `/threads/how-analyze-works`): Analyze Threads export locally.
 4. **X (Twitter)** (`/x`, `/x/how-analyze-works`): Analyze X export locally.
+5. **Compare Snapshots** (`/compare`): Compare two social media export snapshots locally.
 
 ## Developer Utilities (19 Free Browser Tools)
 - `/developer/base64`, `/developer/css`, `/developer/json`, `/developer/math`, `/developer/password`, `/developer/qr`, `/developer/security`, `/developer/seo`, `/developer/text`, `/developer/url`, `/developer/uuid`, `/developer/dev`, `/developer/regex`, `/developer/cron`, `/developer/image`, `/developer/markdown`, `/developer/svg`, `/developer/chmod`, `/developer/http`.
