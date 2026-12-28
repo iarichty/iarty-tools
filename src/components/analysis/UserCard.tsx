@@ -19,6 +19,7 @@ interface Props {
     onToggleIgnore?: () => void;
     reviewed?: boolean;
     onToggleReviewed?: () => void;
+    onOpenProfile?: () => void;
 }
 
 /**
@@ -37,6 +38,7 @@ export default function UserCard({
     onToggleIgnore,
     reviewed,
     onToggleReviewed,
+    onOpenProfile,
 }: Props) {
     const { t } = useI18n();
     const initial = user.username.charAt(0).toUpperCase() || '?';
@@ -118,6 +120,7 @@ export default function UserCard({
                     href={user.href}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={onOpenProfile}
                     className={`mt-4 flex w-full items-center justify-center gap-2 rounded-xl py-2 text-center text-xs font-bold transition-all ${linkClassName}`}
                 >
                     {t('common.viewProfile')}

@@ -21,11 +21,19 @@ import { diffAgainstSnapshot } from '@/lib/analysis/parsers';
 import {
     buildSnapshot,
     clearSnapshot,
-    exportSnapshotsJson,
-    importSnapshotsJson,
+    deleteSnapshotByTime,
     loadSnapshotHistory,
     saveSnapshot,
 } from '@/lib/analysis/snapshot';
+import {
+    clearSnapshotsIdb,
+    deleteSnapshotIdb,
+    exportSnapshotsIdbJson,
+    importSnapshotsIdbJson,
+    isDuplicateSnapshot,
+    loadSnapshotsIdb,
+    saveSnapshotIdb,
+} from '@/lib/analysis/snapshotDb';
 import { generateDemoResult } from '@/lib/analysis/demo';
 import type { AnalysisResult, AnalysisSnapshot, SnapshotDiff } from '@/lib/analysis/types';
 import { exportJsonFile, exportSummaryImage } from '@/lib/export';
@@ -134,9 +142,8 @@ async function parseZipOnce(platform: AnalysisPlatform, file: File): Promise<Ana
 
 export default function AnalyzePage({ config }: { config: AnalyzePageConfig }) {
     const { t } = useI18n();
-    const { isLoading, error, result, progress, analyze, setResult, reset } = useAnalysis(
-        config.platform,
-    );
+    const { isLoading, error, suggestedPlatform, result, progress, analyze, setResult, reset } =
+        useAnalysis(config.platform);
     const [isDemo, setIsDemo] = useState(false);
     const [history, setHistory] = useState<AnalysisSnapshot[]>(() =>
         loadSnapshotHistory(config.platform),
@@ -154,13 +161,22 @@ export default function AnalyzePage({ config }: { config: AnalyzePageConfig }) {
     const [compareError, setCompareError] = useState<string | null>(null);
     const [directDiff, setDirectDiff] = useState<SnapshotDiff | null>(null);
 
-    const handleAnalyze = (file: File) => {
+    // Load compact IndexedDB snapshot history (auto-migrates legacy localStorage once).
+    useEffect(() => {
+        let active = true;
+        loadSnapshotsIdb(config.platform).then((list) => {
+            if (active && list.length > 0) setHistory(list);
+        });
+        return () => {
+            active = false;
+        };
+    }, [config.platform]);
+
+    const handleAnalyze = (file: File | File[]) => {
         setIsDemo(false);
         setDirectDiff(null);
         setStorageWarning(false);
-        const existingHistory = loadSnapshotHistory(config.platform);
-        setHistory(existingHistory);
-        setSelectedBaselineAt(existingHistory[0]?.capturedAt ?? null);
+        setSelectedBaselineAt(history[0]?.capturedAt ?? null);
         analyze(file);
     };
 
@@ -179,14 +195,34 @@ export default function AnalyzePage({ config }: { config: AnalyzePageConfig }) {
         });
     }, [directDiff, result, isDemo, activeBaseline]);
 
-    // Persist the latest snapshot for next time (demo & direct compare runs are skipped).
+    // Persist the latest snapshot compactly in IndexedDB (skip demo, direct compare, and duplicates).
     useEffect(() => {
-        if (result && !isDemo && !directDiff) {
-            const ok = saveSnapshot(buildSnapshot(config.platform, result));
-            setStorageWarning(!ok);
-            setHistory(loadSnapshotHistory(config.platform));
-        }
-    }, [result, config.platform, isDemo, directDiff]);
+        if (!result || isDemo || directDiff) return;
+        let cancelled = false;
+        (async () => {
+            const existing = await loadSnapshotsIdb(config.platform);
+            if (isDuplicateSnapshot(existing[0], result)) {
+                if (!cancelled) {
+                    setSnapshotNotice(t('snapshot.duplicateSkipped'));
+                    setTimeout(() => setSnapshotNotice(null), 3000);
+                }
+                return;
+            }
+            const snap = buildSnapshot(config.platform, result);
+            const okIdb = await saveSnapshotIdb(snap);
+            // Keep legacy localStorage best-effort only as backup for small accounts.
+            if (result.followers.length + result.following.length < 4000) {
+                saveSnapshot(snap);
+            }
+            if (!cancelled) {
+                setStorageWarning(!okIdb);
+                setHistory(await loadSnapshotsIdb(config.platform));
+            }
+        })();
+        return () => {
+            cancelled = true;
+        };
+    }, [result, config.platform, isDemo, directDiff, t]);
 
     const runDemo = () => {
         setIsDemo(true);
@@ -206,15 +242,25 @@ export default function AnalyzePage({ config }: { config: AnalyzePageConfig }) {
 
     const handleClearSnapshots = () => {
         clearSnapshot(config.platform);
+        void clearSnapshotsIdb(config.platform);
         setHistory([]);
         setSelectedBaselineAt(null);
         setSnapshotNotice(t('snapshot.cleared'));
         setTimeout(() => setSnapshotNotice(null), 2500);
     };
 
-    const handleExportSnapshots = () => {
-        const json = exportSnapshotsJson(config.platform);
+    const handleExportSnapshots = async () => {
+        const json = await exportSnapshotsIdbJson(config.platform);
         exportJsonFile(json, `${config.platform}-snapshots-backup.json`);
+    };
+
+    const handleDeleteBaseline = async () => {
+        if (selectedBaselineAt === null) return;
+        await deleteSnapshotIdb(config.platform, selectedBaselineAt);
+        deleteSnapshotByTime(config.platform, selectedBaselineAt);
+        const updated = await loadSnapshotsIdb(config.platform);
+        setHistory(updated);
+        setSelectedBaselineAt(updated[0]?.capturedAt ?? null);
     };
 
     const handleImportSnapshots = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -223,8 +269,8 @@ export default function AnalyzePage({ config }: { config: AnalyzePageConfig }) {
         if (!file) return;
         try {
             const text = await file.text();
-            const count = importSnapshotsJson(config.platform, text);
-            const updated = loadSnapshotHistory(config.platform);
+            const count = await importSnapshotsIdbJson(config.platform, text);
+            const updated = await loadSnapshotsIdb(config.platform);
             setHistory(updated);
             if (updated[0]) setSelectedBaselineAt(updated[0].capturedAt);
             setSnapshotNotice(
@@ -311,23 +357,35 @@ export default function AnalyzePage({ config }: { config: AnalyzePageConfig }) {
                             {t('snapshot.savedCount', { count: history.length })}
                         </span>
                         {result && history.length > 0 && !directDiff && (
-                            <select
-                                value={selectedBaselineAt ?? ''}
-                                onChange={(e) =>
-                                    setSelectedBaselineAt(
-                                        e.target.value ? Number(e.target.value) : null,
-                                    )
-                                }
-                                aria-label={t('snapshot.baseline')}
-                                className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700 dark:border-white/10 dark:bg-slate-900 dark:text-slate-200"
-                            >
-                                <option value="">{t('snapshot.noCompare')}</option>
-                                {history.map((snap) => (
-                                    <option key={snap.capturedAt} value={snap.capturedAt}>
-                                        {formatDate(snap.capturedAt)} ({snap.followerNames.length})
-                                    </option>
-                                ))}
-                            </select>
+                            <>
+                                <select
+                                    value={selectedBaselineAt ?? ''}
+                                    onChange={(e) =>
+                                        setSelectedBaselineAt(
+                                            e.target.value ? Number(e.target.value) : null,
+                                        )
+                                    }
+                                    aria-label={t('snapshot.baseline')}
+                                    className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700 dark:border-white/10 dark:bg-slate-900 dark:text-slate-200"
+                                >
+                                    <option value="">{t('snapshot.noCompare')}</option>
+                                    {history.map((snap) => (
+                                        <option key={snap.capturedAt} value={snap.capturedAt}>
+                                            {formatDate(snap.capturedAt)} ({snap.followerNames.length})
+                                        </option>
+                                    ))}
+                                </select>
+                                {selectedBaselineAt !== null && (
+                                    <button
+                                        type="button"
+                                        onClick={handleDeleteBaseline}
+                                        title="Delete selected snapshot"
+                                        className="rounded-lg border border-red-200/70 px-1.5 py-0.5 text-[11px] font-bold text-red-600 hover:bg-red-50 dark:border-red-500/20 dark:text-red-400"
+                                    >
+                                        ×
+                                    </button>
+                                )}
+                            </>
                         )}
                         {snapshotNotice && (
                             <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-bold text-emerald-700 dark:text-emerald-300">
@@ -446,6 +504,7 @@ export default function AnalyzePage({ config }: { config: AnalyzePageConfig }) {
                         progress={progress}
                         onFile={handleAnalyze}
                         onDemo={runDemo}
+                        platform={config.platform}
                         accentClassName={config.upload.accentClassName}
                         dragClassName={config.upload.dragClassName}
                     />
@@ -496,6 +555,7 @@ export default function AnalyzePage({ config }: { config: AnalyzePageConfig }) {
                                     diff={diff}
                                     accent={config.accent}
                                     cardClassName={config.panelCardClassName}
+                                    platform={config.platform}
                                 />
                             )}
 
@@ -540,7 +600,17 @@ export default function AnalyzePage({ config }: { config: AnalyzePageConfig }) {
                         animate={{ opacity: 1, y: 0 }}
                         className={config.errorClassName}
                     >
-                        {error}
+                        <p>{error}</p>
+                        {suggestedPlatform && (
+                            <Link
+                                to={`/${suggestedPlatform}`}
+                                className="mt-3 inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-blue-700"
+                            >
+                                {t('analyze.switchPlatform', {
+                                    platform: suggestedPlatform.toUpperCase(),
+                                })}
+                            </Link>
+                        )}
                     </motion.div>
                 )}
 

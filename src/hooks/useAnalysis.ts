@@ -15,6 +15,7 @@ export interface AnalysisProgress {
 interface AnalysisState {
     isLoading: boolean;
     error: string | null;
+    suggestedPlatform: AnalysisPlatform | null;
     result: AnalysisResult | null;
     progress: AnalysisProgress | null;
 }
@@ -22,20 +23,14 @@ interface AnalysisState {
 const INITIAL: AnalysisState = {
     isLoading: false,
     error: null,
+    suggestedPlatform: null,
     result: null,
     progress: null,
 };
 
-/**
- * Hard cap on the ZIP size we are willing to buffer in memory.
- *
- * The file is read fully into an ArrayBuffer and copied into the worker, so a
- * pathologically large export could exhaust the tab's memory. Real Instagram /
- * TikTok exports sit well under 500 MB even for very large accounts.
- */
 export const MAX_FILE_BYTES = 200 * 1024 * 1024; // 200 MB
 
-/** Validates the chosen file and returns an error message, or null if it's OK. */
+/** Validates the chosen ZIP file and returns an error message, or null if it's OK. */
 export function validateZipFile(file: File): string | null {
     const looksLikeZip =
         file.name.toLowerCase().endsWith('.zip') ||
@@ -52,12 +47,14 @@ export function validateZipFile(file: File): string | null {
     return null;
 }
 
+function isRawExportFile(file: File): boolean {
+    const lower = file.name.toLowerCase();
+    return lower.endsWith('.json') || lower.endsWith('.html') || lower.endsWith('.js');
+}
+
 /**
- * Runs the ZIP parsing in a Web Worker so the main thread (and its
- * animations) stay responsive while large exports are processed.
- *
- * The hook also exposes a `setResult` escape hatch used by demo mode to inject
- * synthetic data without going through the worker.
+ * Runs ZIP/JSON/HTML parsing in a Web Worker so the main thread stays responsive.
+ * Supports single `.zip` archives as well as multiple raw `.json` / `.html` / `.js` files.
  */
 export function useAnalysis(platform: AnalysisPlatform) {
     const workerRef = useRef<Worker | null>(null);
@@ -80,6 +77,7 @@ export function useAnalysis(platform: AnalysisPlatform) {
                 setState({
                     isLoading: false,
                     error: null,
+                    suggestedPlatform: null,
                     result: data.result,
                     progress: null,
                 });
@@ -87,6 +85,7 @@ export function useAnalysis(platform: AnalysisPlatform) {
                 setState({
                     isLoading: false,
                     error: data.error,
+                    suggestedPlatform: data.suggestedPlatform ?? null,
                     result: null,
                     progress: null,
                 });
@@ -94,14 +93,13 @@ export function useAnalysis(platform: AnalysisPlatform) {
         };
 
         worker.onerror = (event) => {
-            // A worker-level error (e.g. parser crash) carries a message we can
-            // surface; fall back to a friendly generic message otherwise.
             const detail = event instanceof ErrorEvent ? event.message : '';
             setState({
                 isLoading: false,
                 error:
                     detail ||
                     'Could not process this file. Make sure it is the unmodified ZIP exported by the platform.',
+                suggestedPlatform: null,
                 result: null,
                 progress: null,
             });
@@ -112,39 +110,71 @@ export function useAnalysis(platform: AnalysisPlatform) {
     }, []);
 
     const analyze = useCallback(
-        async (file: File) => {
-            if (!file) return;
-
-            const validationError = validateZipFile(file);
-            if (validationError) {
-                setState({ isLoading: false, error: validationError, result: null, progress: null });
-                return;
-            }
+        async (input: File | File[]) => {
+            const files = Array.isArray(input) ? input : [input];
+            if (files.length === 0) return;
 
             setState({
                 isLoading: true,
                 error: null,
+                suggestedPlatform: null,
                 result: null,
                 progress: { stage: 'unzipping', percent: 0 },
             });
+
             try {
-                const buffer = await file.arrayBuffer();
-                const message: WorkerRequest = { platform, buffer };
-                // Transfer the buffer so it is not copied across threads.
+                let buffer: ArrayBuffer;
+                if (files.length === 1 && !isRawExportFile(files[0])) {
+                    const validationError = validateZipFile(files[0]);
+                    if (validationError) {
+                        setState({
+                            isLoading: false,
+                            error: validationError,
+                            suggestedPlatform: null,
+                            result: null,
+                            progress: null,
+                        });
+                        return;
+                    }
+                    buffer = await files[0].arrayBuffer();
+                } else {
+                    const rawFiles = files.filter(isRawExportFile);
+                    if (rawFiles.length === 0) {
+                        setState({
+                            isLoading: false,
+                            error: 'Please upload a .zip archive or raw .json / .html / .js export files.',
+                            suggestedPlatform: null,
+                            result: null,
+                            progress: null,
+                        });
+                        return;
+                    }
+                    // Bundle raw files into an in-memory ZIP so the worker reuses one safe path.
+                    const { default: JSZip } = await import('jszip');
+                    const zip = new JSZip();
+                    for (const f of rawFiles) {
+                        zip.file(f.name, await f.arrayBuffer());
+                    }
+                    buffer = await zip.generateAsync({ type: 'arraybuffer' });
+                }
+
                 if (!workerRef.current) {
                     setState({
                         isLoading: false,
                         error: 'The analyzer is not ready yet. Please try again.',
+                        suggestedPlatform: null,
                         result: null,
                         progress: null,
                     });
                     return;
                 }
+                const message: WorkerRequest = { platform, buffer };
                 workerRef.current.postMessage(message, [buffer]);
             } catch {
                 setState({
                     isLoading: false,
-                    error: 'Could not read the selected file.',
+                    error: 'Could not read the selected file(s).',
+                    suggestedPlatform: null,
                     result: null,
                     progress: null,
                 });
@@ -153,9 +183,8 @@ export function useAnalysis(platform: AnalysisPlatform) {
         [platform],
     );
 
-    /** Inject a result directly (demo mode) without touching the worker. */
     const setResult = useCallback((result: AnalysisResult) => {
-        setState({ isLoading: false, error: null, result, progress: null });
+        setState({ isLoading: false, error: null, suggestedPlatform: null, result, progress: null });
     }, []);
 
     const reset = useCallback(() => setState(INITIAL), []);

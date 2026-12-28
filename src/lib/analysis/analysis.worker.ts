@@ -14,10 +14,14 @@ import {
     analyzeTikTok,
     analyzeX,
     buildXAccountMap,
+    computeInsights,
     mergeInstagramResults,
     parseXArchive,
     AnalysisError,
+    instagramUsernameFromHref,
+    normalizeInstagramHref,
 } from './parsers';
+import { parseMetaHtmlList } from './htmlParser';
 import type {
     AnalysisResult,
     ConnectionUser,
@@ -28,7 +32,6 @@ import type {
     XRawAccount,
     XRawEntry,
 } from './types';
-import { instagramUsernameFromHref, normalizeInstagramHref } from './parsers';
 
 /** Loaded lazily so the (large) ZIP library is code-split out of the main bundle. */
 async function loadJSZip() {
@@ -48,12 +51,22 @@ export type WorkerStage = 'unzipping' | 'parsing';
 
 export type WorkerResponse =
     | { ok: true; result: AnalysisResult }
-    | { ok: false; error: string }
+    | { ok: false; error: string; suggestedPlatform?: AnalysisPlatform }
     | { ok: 'progress'; stage: WorkerStage; percent: number };
+
+class WrongPlatformError extends AnalysisError {
+    suggestedPlatform: AnalysisPlatform;
+    constructor(message: string, suggestedPlatform: AnalysisPlatform) {
+        super(message);
+        this.suggestedPlatform = suggestedPlatform;
+    }
+}
 
 /** Instagram may split followers across `followers_1.json`, `followers_2.json`, ... */
 const FOLLOWING_FILE = /(^|\/)following\.json$/i;
 const FOLLOWERS_FILE = /followers_\d+\.json$/i;
+const FOLLOWING_HTML_FILE = /(^|\/)following\.html$/i;
+const FOLLOWERS_HTML_FILE = /followers_\d+\.html$/i;
 const IG_PENDING_FILE = /(^|\/)pending_follow_requests\.json$/i;
 const IG_RECENTLY_UNFOLLOWED_FILE = /(^|\/)recently_unfollowed_profiles\.json$/i;
 const IG_CLOSE_FRIENDS_FILE = /(^|\/)close_friends\.json$/i;
@@ -118,28 +131,46 @@ async function readZipEntryText(
     return text;
 }
 
-function detectOtherPlatformHint(
+function detectOtherPlatform(
     zip: { file: (pattern: RegExp) => unknown[] },
     expected: AnalysisPlatform,
-): string | null {
+): { message: string; platform: AnalysisPlatform } | null {
     const hasTikTok = zip.file(/user_data_tiktok\.json$/i).length > 0;
     const hasX =
         zip.file(/(^|\/)follower\.js$/i).length > 0 &&
         zip.file(/(^|\/)following\.js$/i).length > 0;
     const hasMeta =
-        zip.file(/(^|\/)following\.json$/i).length > 0 &&
-        zip.file(/followers_\d+\.json$/i).length > 0;
+        (zip.file(FOLLOWING_FILE).length > 0 && zip.file(FOLLOWERS_FILE).length > 0) ||
+        (zip.file(FOLLOWING_HTML_FILE).length > 0 && zip.file(FOLLOWERS_HTML_FILE).length > 0);
 
     if (expected !== 'tiktok' && hasTikTok) {
-        return ' This looks like a TikTok export — try the TikTok Analyzer (/tiktok).';
+        return { message: ' This looks like a TikTok export.', platform: 'tiktok' };
     }
     if (expected !== 'x' && hasX) {
-        return ' This looks like an X (Twitter) archive — try the X Analyzer (/x).';
+        return { message: ' This looks like an X (Twitter) archive.', platform: 'x' };
     }
     if (expected !== 'instagram' && expected !== 'threads' && hasMeta) {
-        return ' This looks like an Instagram/Threads export — try /instagram or /threads.';
+        return { message: ' This looks like an Instagram/Threads export.', platform: 'instagram' };
     }
     return null;
+}
+
+function buildResultFromUsers(
+    platform: 'instagram' | 'threads',
+    followers: ConnectionUser[],
+    following: ConnectionUser[],
+): AnalysisResult {
+    const followerSet = new Set(followers.map((u) => u.username.toLowerCase()));
+    const followingSet = new Set(following.map((u) => u.username.toLowerCase()));
+    const nonFollowbacks = following.filter((u) => !followerSet.has(u.username.toLowerCase()));
+    const notFollowingBack = followers.filter((u) => !followingSet.has(u.username.toLowerCase()));
+    return {
+        followers,
+        following,
+        nonFollowbacks,
+        notFollowingBack,
+        insights: computeInsights(platform, followers, following),
+    };
 }
 
 async function parseInstagramZip(
@@ -151,22 +182,40 @@ async function parseInstagramZip(
     const zip = await JSZip.loadAsync(buffer);
     onProgress('unzipping', 50);
 
-    const followingFile = zip.file(FOLLOWING_FILE)[0];
-    if (!followingFile) {
-        const hint = detectOtherPlatformHint(zip, 'instagram') ?? '';
-        throw new AnalysisError(
-            'Invalid file structure. Make sure you uploaded the ZIP exported by Instagram.' + hint,
-        );
-    }
-
-    const followersFiles = zip.file(FOLLOWERS_FILE);
-    if (followersFiles.length === 0) {
-        throw new AnalysisError(
-            'No followers data found in the ZIP. Export "Followers and following" as JSON.',
-        );
-    }
-
     const budget: ZipBudget = { declaredBytes: 0, actualBytes: 0 };
+    const followingFile = zip.file(FOLLOWING_FILE)[0];
+    const followersFiles = zip.file(FOLLOWERS_FILE);
+
+    // Fallback: Meta HTML exports (`following.html` + `followers_1.html`)
+    if (!followingFile || followersFiles.length === 0) {
+        const followingHtml = zip.file(FOLLOWING_HTML_FILE)[0];
+        const followersHtmlFiles = zip.file(FOLLOWERS_HTML_FILE);
+        if (followingHtml && followersHtmlFiles.length > 0) {
+            onProgress('parsing', 60);
+            const followingUsers = parseMetaHtmlList(
+                await readZipEntryText(followingHtml, budget),
+                'instagram',
+            );
+            const followerMap = new Map<string, ConnectionUser>();
+            for (const f of followersHtmlFiles) {
+                const list = parseMetaHtmlList(await readZipEntryText(f, budget), 'instagram');
+                for (const u of list) followerMap.set(u.username.toLowerCase(), u);
+            }
+            onProgress('parsing', 100);
+            return buildResultFromUsers('instagram', Array.from(followerMap.values()), followingUsers);
+        }
+
+        const other = detectOtherPlatform(zip, 'instagram');
+        if (other) {
+            throw new WrongPlatformError(
+                'Invalid Instagram export.' + other.message,
+                other.platform,
+            );
+        }
+        throw new AnalysisError(
+            'Could not find followers/following files. In Meta Accounts Center, choose "Followers and following" (JSON or HTML format).',
+        );
+    }
 
     onProgress('parsing', 55);
     const followingRaw = JSON.parse(await readZipEntryText(followingFile, budget));
@@ -222,9 +271,15 @@ async function parseTikTokZip(
     onProgress('unzipping', 50);
     const jsonFile = zip.file(/user_data_tiktok\.json$/i)[0];
     if (!jsonFile) {
-        const hint = detectOtherPlatformHint(zip, 'tiktok') ?? '';
+        const other = detectOtherPlatform(zip, 'tiktok');
+        if (other) {
+            throw new WrongPlatformError(
+                "File 'user_data_tiktok.json' was not found." + other.message,
+                other.platform,
+            );
+        }
         throw new AnalysisError(
-            "File 'user_data_tiktok.json' was not found inside the ZIP." + hint,
+            "File 'user_data_tiktok.json' was not found inside the ZIP.",
         );
     }
     const budget: ZipBudget = { declaredBytes: 0, actualBytes: 0 };
@@ -253,14 +308,36 @@ async function parseThreadsZip(
 
     const followingFile = zip.file(FOLLOWING_FILE)[0];
     const followersFiles = zip.file(FOLLOWERS_FILE);
+    const budget: ZipBudget = { declaredBytes: 0, actualBytes: 0 };
     if (!followingFile || followersFiles.length === 0) {
-        const hint = detectOtherPlatformHint(zip, 'threads') ?? '';
+        const followingHtml = zip.file(FOLLOWING_HTML_FILE)[0];
+        const followersHtmlFiles = zip.file(FOLLOWERS_HTML_FILE);
+        if (followingHtml && followersHtmlFiles.length > 0) {
+            onProgress('parsing', 60);
+            const followingUsers = parseMetaHtmlList(
+                await readZipEntryText(followingHtml, budget),
+                'threads',
+            );
+            const followerMap = new Map<string, ConnectionUser>();
+            for (const f of followersHtmlFiles) {
+                const list = parseMetaHtmlList(await readZipEntryText(f, budget), 'threads');
+                for (const u of list) followerMap.set(u.username.toLowerCase(), u);
+            }
+            onProgress('parsing', 100);
+            return buildResultFromUsers('threads', Array.from(followerMap.values()), followingUsers);
+        }
+
+        const other = detectOtherPlatform(zip, 'threads');
+        if (other) {
+            throw new WrongPlatformError(
+                'Invalid Threads export.' + other.message,
+                other.platform,
+            );
+        }
         throw new AnalysisError(
-            'Invalid file structure. Upload the ZIP you exported from your Threads (Accounts Center) data download.' + hint,
+            'Invalid file structure. Upload the ZIP you exported from your Threads (Accounts Center) data download.',
         );
     }
-
-    const budget: ZipBudget = { declaredBytes: 0, actualBytes: 0 };
     onProgress('parsing', 55);
     const followingRaw = JSON.parse(await readZipEntryText(followingFile, budget));
     const following: ThreadsRawUser[] = followingRaw.relationships_following ?? [];
@@ -301,9 +378,15 @@ async function parseXZip(
     const followerFile = zip.file(X_FOLLOWER_FILE)[0];
     const followingFile = zip.file(X_FOLLOWING_FILE)[0];
     if (!followerFile || !followingFile) {
-        const hint = detectOtherPlatformHint(zip, 'x') ?? '';
+        const other = detectOtherPlatform(zip, 'x');
+        if (other) {
+            throw new WrongPlatformError(
+                "Could not find 'follower.js' / 'following.js'." + other.message,
+                other.platform,
+            );
+        }
         throw new AnalysisError(
-            "Could not find 'follower.js' / 'following.js'. Upload the ZIP downloaded from X (Settings → Your account → Download an archive)." + hint,
+            "Could not find 'follower.js' / 'following.js'. Upload the ZIP downloaded from X (Settings → Your account → Download an archive).",
         );
     }
 
@@ -364,6 +447,8 @@ worker.onmessage = async (event: MessageEvent<WorkerRequest>) => {
             err instanceof Error
                 ? err.message
                 : 'Something went wrong while processing the file.';
-        worker.postMessage({ ok: false, error: message });
+        const suggestedPlatform =
+            err instanceof WrongPlatformError ? err.suggestedPlatform : undefined;
+        worker.postMessage({ ok: false, error: message, suggestedPlatform });
     }
 };

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import HelmetContainer from '@/components/HelmetContainer';
 import { Link } from 'react-router-dom';
 import {
@@ -160,15 +160,26 @@ const CATEGORIES: Array<{ id: Category; label: string }> = [
 ];
 
 export default function DevToolsPage() {
-    const [activeTab, setActiveTab] = useState<ActiveTab>('json-formatter');
+    const [activeTab, setActiveTab] = useState<ActiveTab>(() => {
+        if (typeof window === 'undefined') return 'json-formatter';
+        const param = new URLSearchParams(window.location.search).get('tool') as ActiveTab | null;
+        return param && TOOLS_LIST.some((t) => t.id === param) ? param : 'json-formatter';
+    });
     const [selectedCategory, setSelectedCategory] = useState<Category>('all');
     const [searchQuery, setSearchQuery] = useState('');
     const [pinned, setPinned] = useState<string[]>(loadPinnedTools);
     const [recent, setRecent] = useState<string[]>(loadRecentTools);
+    const workspaceRef = useRef<HTMLDivElement | null>(null);
 
     const selectTool = (id: ActiveTab) => {
         setActiveTab(id);
         setRecent(recordRecentTool(id));
+        if (typeof window !== 'undefined') {
+            const url = new URL(window.location.href);
+            url.searchParams.set('tool', id);
+            window.history.replaceState({}, '', url.toString());
+        }
+        workspaceRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
 
     const handleTogglePin = (id: string, e: React.MouseEvent) => {
@@ -352,7 +363,7 @@ export default function DevToolsPage() {
                 })}
             </div>
 
-            <div className="mb-4 flex items-center justify-between">
+            <div ref={workspaceRef} className="mb-4 flex scroll-mt-24 items-center justify-between">
                 <div className="flex items-center gap-2">
                     <span className="text-xs font-bold text-[var(--mut)] uppercase tracking-wider">Active Workspace:</span>
                     <span className="text-xs font-bold px-2.5 py-1 rounded-md bg-blue-50 text-[var(--blue)] dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200/40 dark:border-blue-900/30">

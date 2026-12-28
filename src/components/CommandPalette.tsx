@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { FiCornerDownLeft, FiSearch, FiX } from 'react-icons/fi';
 import { useI18n } from '@/context/useI18n';
+import { loadPinnedTools } from '@/lib/devtools/toolPrefs';
 
 interface PaletteItem {
     id: string;
@@ -18,6 +19,7 @@ const ITEMS: PaletteItem[] = [
     { id: 'tt', label: 'TikTok Analyzer', group: 'Social', path: '/tiktok', keywords: 'fans followers zip' },
     { id: 'threads', label: 'Threads Analyzer', group: 'Social', path: '/threads', keywords: 'meta followers zip' },
     { id: 'x', label: 'X (Twitter) Analyzer', group: 'Social', path: '/x', keywords: 'twitter archive zip' },
+    { id: 'compare', label: 'Universal List Diff', group: 'Social', path: '/compare', keywords: 'paste compare lists usernames csv' },
     { id: 'dev-hub', label: 'Developer Tools Hub', group: 'Developer', path: '/developer', keywords: 'all utilities suite' },
     { id: 'json', label: 'JSON Formatter & Validator', group: 'Developer', path: '/developer/json', keywords: 'yaml xml csv ts schema' },
     { id: 'base64', label: 'Base64 Tool', group: 'Developer', path: '/developer/base64', keywords: 'encode decode file' },
@@ -87,13 +89,20 @@ export default function CommandPalette() {
 
     const filtered = useMemo(() => {
         const q = query.trim().toLowerCase();
-        if (!q) return ITEMS;
-        return ITEMS.filter(
-            (item) =>
-                item.label.toLowerCase().includes(q) ||
-                item.group.toLowerCase().includes(q) ||
-                (item.keywords?.toLowerCase().includes(q) ?? false),
-        );
+        const pinned = loadPinnedTools();
+        const matched = q
+            ? ITEMS.filter(
+                  (item) =>
+                      item.label.toLowerCase().includes(q) ||
+                      item.group.toLowerCase().includes(q) ||
+                      (item.keywords?.toLowerCase().includes(q) ?? false),
+              )
+            : ITEMS;
+        return [...matched].sort((a, b) => {
+            const ap = pinned.includes(a.id) ? 1 : 0;
+            const bp = pinned.includes(b.id) ? 1 : 0;
+            return bp - ap;
+        });
     }, [query]);
 
     const goTo = (item: PaletteItem) => {

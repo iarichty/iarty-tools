@@ -1,15 +1,16 @@
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
-import { FiUploadCloud, FiZap } from 'react-icons/fi';
+import { FiDownload, FiUploadCloud, FiZap } from 'react-icons/fi';
 import type { AnalysisProgress } from '@/hooks/useAnalysis';
 import { useI18n } from '@/context/useI18n';
+import { downloadBlob } from '@/lib/export';
 
 interface Props {
     title: string;
     description: string;
     buttonLabel: string;
     isLoading: boolean;
-    onFile: (file: File) => void;
+    onFile: (file: File | File[]) => void;
     /** Visual accent classes for the icon tile (gradient). */
     accentClassName: string;
     /** Border colour when dragging a file over the dropzone. */
@@ -18,6 +19,8 @@ interface Props {
     progress?: AnalysisProgress | null;
     /** Called when the user wants to explore the app with sample data. */
     onDemo?: () => void;
+    /** Optional platform id used to generate a realistic sample `.zip`. */
+    platform?: 'instagram' | 'tiktok' | 'threads' | 'x';
     icon?: ReactNode;
 }
 
@@ -38,6 +41,7 @@ export default function UploadDropzone({
     dragClassName,
     progress,
     onDemo,
+    platform = 'instagram',
     icon,
 }: Props) {
     const { t } = useI18n();
@@ -46,8 +50,49 @@ export default function UploadDropzone({
     const [isDragging, setIsDragging] = useState(false);
 
     const handleFiles = (files: FileList | null) => {
-        const file = files?.[0];
-        if (file) onFile(file);
+        if (!files || files.length === 0) return;
+        if (files.length === 1) onFile(files[0]);
+        else onFile(Array.from(files));
+    };
+
+    const handleDownloadSampleZip = async () => {
+        const { default: JSZip } = await import('jszip');
+        const zip = new JSZip();
+        const now = Math.floor(Date.now() / 1000);
+        if (platform === 'tiktok') {
+            zip.file(
+                'user_data_tiktok.json',
+                JSON.stringify({
+                    'Profile And Settings': {
+                        Follower: { FansList: [{ UserName: 'sample_fan', Date: '2026-01-10 10:00:00' }] },
+                        Following: {
+                            Following: [
+                                { UserName: 'sample_fan', Date: '2026-01-11 10:00:00' },
+                                { UserName: 'not_mutual_99', Date: '2026-02-02 10:00:00' },
+                            ],
+                        },
+                    },
+                }),
+            );
+        } else {
+            zip.file(
+                'followers_1.json',
+                JSON.stringify([
+                    { string_list_data: [{ href: `https://www.${platform === 'threads' ? 'threads.net/@' : 'instagram.com/'}sample_fan`, value: 'sample_fan', timestamp: now - 86400 * 30 }] },
+                ]),
+            );
+            zip.file(
+                'following.json',
+                JSON.stringify({
+                    relationships_following: [
+                        { string_list_data: [{ href: `https://www.${platform === 'threads' ? 'threads.net/@' : 'instagram.com/'}sample_fan`, value: 'sample_fan', timestamp: now - 86400 * 28 }] },
+                        { string_list_data: [{ href: `https://www.${platform === 'threads' ? 'threads.net/@' : 'instagram.com/'}no_follback_8821`, value: 'no_follback_8821', timestamp: now - 86400 * 14 }] },
+                    ],
+                }),
+            );
+        }
+        const blob = await zip.generateAsync({ type: 'blob' });
+        downloadBlob(blob, `${platform}-sample-export.zip`);
     };
 
     const stageLabel = (() => {
@@ -94,7 +139,8 @@ export default function UploadDropzone({
                     id={inputId}
                     ref={inputRef}
                     type="file"
-                    accept=".zip"
+                    accept=".zip,.json,.html,.js"
+                    multiple
                     className="sr-only"
                     disabled={isLoading}
                     onChange={(e) => {
@@ -127,7 +173,7 @@ export default function UploadDropzone({
             </label>
 
             {onDemo && !isLoading && (
-                <div className="mt-4 text-center">
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-4 text-center">
                     <button
                         type="button"
                         onClick={onDemo}
@@ -135,6 +181,14 @@ export default function UploadDropzone({
                     >
                         <FiZap />
                         {t('home.demo')}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={handleDownloadSampleZip}
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--mut)] transition-colors hover:text-[var(--blue)] underline-offset-4 hover:underline"
+                    >
+                        <FiDownload />
+                        {t('upload.sampleZip')}
                     </button>
                 </div>
             )}

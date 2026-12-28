@@ -68,6 +68,8 @@ export default function ResultsPanel({ result, theme, diff }: Props) {
     );
     const [hideIgnored, setHideIgnored] = useState(true);
     const [hideReviewed, setHideReviewed] = useState(false);
+    const [onlySuspicious, setOnlySuspicious] = useState(false);
+    const [autoReviewOnOpen, setAutoReviewOnOpen] = useState(true);
     const [dateFrom, setDateFrom] = useState('');
     const [dateTo, setDateTo] = useState('');
     const [limit, setLimit] = useState(PAGE_SIZE);
@@ -147,9 +149,17 @@ export default function ResultsPanel({ result, theme, diff }: Props) {
             const handle = normalizeHandle(u.username);
             if (hideIgnored && ignoredSet.has(handle)) return false;
             if (hideReviewed && reviewedSet.has(handle)) return false;
+            if (onlySuspicious && !/\d{3,}$|_.*_|^user\d+/i.test(handle)) return false;
             return true;
         });
-    }, [dateFiltered, hideIgnored, hideReviewed, ignoredSet, reviewedSet]);
+    }, [dateFiltered, hideIgnored, hideReviewed, onlySuspicious, ignoredSet, reviewedSet]);
+
+    const tabReviewedTotal = useMemo(
+        () => rawList.filter((u) => reviewedSet.has(normalizeHandle(u.username))).length,
+        [rawList, reviewedSet],
+    );
+    const tabReviewedPct =
+        rawList.length > 0 ? Math.round((tabReviewedTotal / rawList.length) * 100) : 0;
 
     const hiddenCount = dateFiltered.filter((u) =>
         ignoredSet.has(normalizeHandle(u.username)),
@@ -243,11 +253,38 @@ export default function ResultsPanel({ result, theme, diff }: Props) {
         }
     };
 
+    const handleBatchReview = () => {
+        setReviewedSet((prev) => {
+            const next = new Set(prev);
+            selectedVisible.forEach((u) => next.add(normalizeHandle(u.username)));
+            saveReviewedSet(theme.platform, next);
+            return next;
+        });
+    };
+
+    const handleBatchIgnore = () => {
+        setIgnoredSet((prev) => {
+            const next = new Set(prev);
+            selectedVisible.forEach((u) => next.add(normalizeHandle(u.username)));
+            saveIgnoredSet(theme.platform, next);
+            return next;
+        });
+        setSelected(new Set());
+    };
+
     const handleOpenSelected = () => {
         const targets = selectedVisible.filter((u) => u.href);
         const blocked = targets.some(
             (u) => !window.open(u.href, '_blank', 'noopener,noreferrer'),
         );
+        if (autoReviewOnOpen && targets.length > 0) {
+            setReviewedSet((prev) => {
+                const next = new Set(prev);
+                targets.forEach((u) => next.add(normalizeHandle(u.username)));
+                saveReviewedSet(theme.platform, next);
+                return next;
+            });
+        }
         setPopupBlocked(blocked);
     };
 
@@ -391,14 +428,53 @@ export default function ResultsPanel({ result, theme, diff }: Props) {
                         )}
                     </div>
                     {selectedVisible.length > 0 && (
-                        <button
-                            type="button"
-                            onClick={handleOpenSelected}
-                            className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
-                        >
-                            {t('results.openSelected')} ({selectedVisible.length})
-                        </button>
+                        <>
+                            <button
+                                type="button"
+                                onClick={handleOpenSelected}
+                                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
+                            >
+                                {t('results.openSelected')} ({selectedVisible.length})
+                            </button>
+                            <button
+                                type="button"
+                                onClick={handleBatchReview}
+                                className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs font-bold text-emerald-700 transition-colors hover:bg-emerald-100/70 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-300"
+                            >
+                                {t('results.markReviewed')}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={handleBatchIgnore}
+                                className="rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs font-bold text-amber-700 transition-colors hover:bg-amber-100/70 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300"
+                            >
+                                {t('results.whitelist')}
+                            </button>
+                        </>
                     )}
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setOnlySuspicious((v) => !v);
+                            setLimit(PAGE_SIZE);
+                        }}
+                        className={`rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
+                            onlySuspicious
+                                ? 'border-purple-500 bg-purple-600 text-white'
+                                : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5'
+                        }`}
+                    >
+                        {t('results.suspiciousFilter')}
+                    </button>
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-[11px] font-bold text-slate-600 dark:border-white/10 dark:text-slate-300">
+                        <input
+                            type="checkbox"
+                            checked={autoReviewOnOpen}
+                            onChange={(e) => setAutoReviewOnOpen(e.target.checked)}
+                            className="accent-emerald-600"
+                        />
+                        {t('results.autoReview')}
+                    </label>
                     {popupBlocked && (
                         <span className="text-xs font-bold text-amber-600 dark:text-amber-400">
                             {t('results.popupBlocked')}
@@ -434,6 +510,26 @@ export default function ResultsPanel({ result, theme, diff }: Props) {
                         {zipBusy ? t('common.processing') : t('results.exportAll')}
                     </button>
                 </div>
+
+                {rawList.length > 0 && tabReviewedTotal > 0 && (
+                    <div className="mt-4">
+                        <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                            <span>
+                                {t('results.cleanupProgress', {
+                                    done: tabReviewedTotal,
+                                    total: rawList.length,
+                                })}
+                            </span>
+                            <span className="tabular-nums">{tabReviewedPct}%</span>
+                        </div>
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
+                            <div
+                                className="h-full rounded-full bg-emerald-500 transition-[width] duration-300"
+                                style={{ width: `${tabReviewedPct}%` }}
+                            />
+                        </div>
+                    </div>
+                )}
             </div>
 
             <div
@@ -460,6 +556,11 @@ export default function ResultsPanel({ result, theme, diff }: Props) {
                                 onToggleIgnore={() => toggleIgnore(user.username)}
                                 reviewed={reviewedSet.has(handle)}
                                 onToggleReviewed={() => toggleReviewed(user.username)}
+                                onOpenProfile={
+                                    autoReviewOnOpen && !reviewedSet.has(handle)
+                                        ? () => toggleReviewed(user.username)
+                                        : undefined
+                                }
                             />
                         );
                     })}
