@@ -53,7 +53,12 @@ export default function HelmetContainer({ children, title, description, path, fa
             publisher: {
                 '@type': 'Organization',
                 name: 'PT IARTY TEKNOLOGI DIGITAL',
-                url: metadataBase,
+                url: 'https://iarty.biz.id',
+                sameAs: [
+                    'https://iarty.biz.id',
+                    'https://github.com/iarichty',
+                    'https://x.com/iartyid',
+                ],
                 address: {
                     '@type': 'PostalAddress',
                     addressCountry: 'ID',
