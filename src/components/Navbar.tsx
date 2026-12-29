@@ -143,7 +143,7 @@ export default function Navbar() {
                         <div className="relative w-9 h-9 overflow-hidden rounded-xl border border-black/5 dark:border-white/10 shadow-sm transition-transform group-hover:scale-110">
                             <img src="/img/icon.webp" alt="icon" className="object-cover w-full h-full" />
                         </div>
-                        <span className="hidden sm:block text-lg font-black tracking-tight text-[var(--fg)] group-hover:text-[var(--blue)] transition-colors">
+                        <span className="hidden sm:block whitespace-nowrap shrink-0 text-lg font-black tracking-tight text-[var(--fg)] group-hover:text-[var(--blue)] transition-colors">
                             IARTY TOOLS
                         </span>
                     </Link>
@@ -160,7 +160,7 @@ export default function Navbar() {
                                     key={item.href}
                                     to={item.href}
                                     aria-current={isActive ? 'page' : undefined}
-                                    className={`relative flex items-center space-x-2 px-3.5 py-1.5 text-xs lg:text-sm font-semibold rounded-full transition-colors duration-300 ${isActive
+                                    className={`relative flex items-center space-x-2 whitespace-nowrap shrink-0 px-3.5 py-1.5 text-xs lg:text-sm font-semibold rounded-full transition-colors duration-300 ${isActive
                                         ? 'text-[var(--blue)] font-bold'
                                         : 'text-[var(--mut)] hover:text-[var(--fg)]'
                                         }`}

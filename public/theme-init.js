@@ -5,6 +5,7 @@
       ? saved
       : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
     document.documentElement.classList.add(theme);
-    if (theme === 'dark') document.documentElement.style.colorScheme = 'dark';
+    document.documentElement.setAttribute('data-theme', theme);
+    document.documentElement.style.colorScheme = theme;
   } catch (e) { /* ignore */ }
 })();
