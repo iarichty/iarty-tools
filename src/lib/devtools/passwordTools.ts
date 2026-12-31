@@ -78,7 +78,29 @@ export function generatePassword(config: PasswordConfig): string {
         result += char;
     }
 
-    return result;
+    const chars = result.split('');
+    const minReplaceIdx = config.startWithLetter && chars.length > 1 ? 1 : 0;
+    const usedSlots = new Set<number>();
+
+    const pickSlot = (): number => {
+        for (let attempt = 0; attempt < chars.length * 2; attempt++) {
+            const idx = minReplaceIdx + randomInt(Math.max(1, chars.length - minReplaceIdx));
+            if (!usedSlots.has(idx)) {
+                usedSlots.add(idx);
+                return idx;
+            }
+        }
+        return minReplaceIdx;
+    };
+
+    if (config.requireNumber && !/[0-9]/.test(chars.join(''))) {
+        chars[pickSlot()] = NUMBER_CHARS[randomInt(NUMBER_CHARS.length)];
+    }
+    if (config.requireSymbol && !chars.some(c => SYMBOL_CHARS.includes(c))) {
+        chars[pickSlot()] = SYMBOL_CHARS[randomInt(SYMBOL_CHARS.length)];
+    }
+
+    return chars.join('');
 }
 
 const PASSPHRASE_WORDS = [

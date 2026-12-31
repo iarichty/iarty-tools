@@ -64,6 +64,9 @@ export async function decryptAesGcm(base64Payload: string, secretPassword: strin
     const binary = atob(base64Payload.trim());
     const bytes = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    if (bytes.length < 28) {
+        throw new Error('Invalid encrypted payload: data is too short.');
+    }
 
     const salt = bytes.slice(0, 16);
     const iv = bytes.slice(16, 28);

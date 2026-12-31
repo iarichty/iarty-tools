@@ -149,6 +149,17 @@ export function useAnalysis(platform: AnalysisPlatform) {
                         });
                         return;
                     }
+                    const totalRawBytes = rawFiles.reduce((sum, f) => sum + f.size, 0);
+                    if (totalRawBytes > 200 * 1024 * 1024) {
+                        setState({
+                            isLoading: false,
+                            error: 'Total uploaded file size exceeds the 200 MB limit.',
+                            suggestedPlatform: null,
+                            result: null,
+                            progress: null,
+                        });
+                        return;
+                    }
                     // Bundle raw files into an in-memory ZIP so the worker reuses one safe path.
                     const { default: JSZip } = await import('jszip');
                     const zip = new JSZip();

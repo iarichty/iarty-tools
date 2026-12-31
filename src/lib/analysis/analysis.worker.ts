@@ -105,7 +105,15 @@ function normalizeMetaExtraList(raw: unknown): ConnectionUser[] {
 }
 
 const MAX_UNCOMPRESSED_BYTES = 300 * 1024 * 1024;
+const MAX_ZIP_ENTRIES = 5000;
 const textEncoder = new TextEncoder();
+
+function assertZipEntryLimit(zip: { files: Record<string, unknown> }): void {
+    const count = Object.keys(zip.files).length;
+    if (count > MAX_ZIP_ENTRIES) {
+        throw new AnalysisError(`ZIP archive contains too many entries (${count}, max ${MAX_ZIP_ENTRIES}).`);
+    }
+}
 
 interface ZipBudget {
     declaredBytes: number;
@@ -180,6 +188,7 @@ async function parseInstagramZip(
     const JSZip = await loadJSZip();
     onProgress('unzipping', 10);
     const zip = await JSZip.loadAsync(buffer);
+    assertZipEntryLimit(zip);
     onProgress('unzipping', 50);
 
     const budget: ZipBudget = { declaredBytes: 0, actualBytes: 0 };
@@ -268,6 +277,7 @@ async function parseTikTokZip(
     const JSZip = await loadJSZip();
     onProgress('unzipping', 10);
     const zip = await JSZip.loadAsync(buffer);
+    assertZipEntryLimit(zip);
     onProgress('unzipping', 50);
     const jsonFile = zip.file(/user_data_tiktok\.json$/i)[0];
     if (!jsonFile) {
@@ -304,6 +314,7 @@ async function parseThreadsZip(
     const JSZip = await loadJSZip();
     onProgress('unzipping', 10);
     const zip = await JSZip.loadAsync(buffer);
+    assertZipEntryLimit(zip);
     onProgress('unzipping', 50);
 
     const followingFile = zip.file(FOLLOWING_FILE)[0];
@@ -373,6 +384,7 @@ async function parseXZip(
     const JSZip = await loadJSZip();
     onProgress('unzipping', 10);
     const zip = await JSZip.loadAsync(buffer);
+    assertZipEntryLimit(zip);
     onProgress('unzipping', 50);
 
     const followerFile = zip.file(X_FOLLOWER_FILE)[0];
