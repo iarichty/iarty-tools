@@ -37,7 +37,7 @@ h1{font-size:clamp(42px,6.4vw,84px);line-height:.98;letter-spacing:-.035em;font-
 #iso{width:100%;height:auto;overflow:visible;transform-style:preserve-3d}
 .flow{stroke:var(--blue);stroke-width:2;fill:none;stroke-dasharray:6 8;animation:fl 1.2s linear infinite}
 @keyframes fl{to{stroke-dashoffset:-14}}
-.blk{cursor:pointer}.tag{position:absolute;display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:5px 11px;font-size:12px;white-space:nowrap;box-shadow:0 4px 12px rgba(10,30,60,.08);z-index:4}
+.blk{cursor:default}.tag{position:absolute;display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:5px 11px;font-size:12px;white-space:nowrap;box-shadow:0 4px 12px rgba(10,30,60,.08);z-index:4}
 .tag i{width:10px;height:10px;border-radius:50%;background:var(--blue)}
 .idea{position:relative;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 18px;width:min(100%,320px);z-index:3;box-shadow:0 8px 24px rgba(10,30,60,.07)}
 .idea small{color:var(--mut);font-size:12px;letter-spacing:.04em}.idea p{margin-top:8px;display:flex;align-items:center;gap:10px;font-size:15px}

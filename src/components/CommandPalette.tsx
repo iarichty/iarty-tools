@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { FiCornerDownLeft, FiSearch, FiX } from 'react-icons/fi';
 import { useI18n } from '@/context/useI18n';
-import { loadPinnedTools } from '@/lib/devtools/toolPrefs';
+import { loadPinnedTools, recordRecentTool } from '@/lib/devtools/toolPrefs';
+import { DEV_TOOLS_REGISTRY } from '@/lib/devtools/registry';
 
 interface PaletteItem {
     id: string;
@@ -11,6 +12,7 @@ interface PaletteItem {
     group: string;
     path: string;
     keywords?: string;
+    isDevTool?: boolean;
 }
 
 const ITEMS: PaletteItem[] = [
@@ -19,27 +21,20 @@ const ITEMS: PaletteItem[] = [
     { id: 'tt', label: 'TikTok Analyzer', group: 'Social', path: '/tiktok', keywords: 'fans followers zip' },
     { id: 'threads', label: 'Threads Analyzer', group: 'Social', path: '/threads', keywords: 'meta followers zip' },
     { id: 'x', label: 'X (Twitter) Analyzer', group: 'Social', path: '/x', keywords: 'twitter archive zip' },
-    { id: 'compare', label: 'Universal List Diff', group: 'Social', path: '/compare', keywords: 'paste compare lists usernames csv' },
+    { id: 'compare', label: 'Text List Diff', group: 'Social', path: '/compare', keywords: 'paste compare lists usernames csv' },
+    { id: 'guide-ig', label: 'Instagram Export Guide', group: 'Guides', path: '/instagram/how-analyze-works', keywords: 'how to download export instagram' },
+    { id: 'guide-tt', label: 'TikTok Export Guide', group: 'Guides', path: '/tiktok/how-analyze-works', keywords: 'how to download export tiktok' },
+    { id: 'guide-threads', label: 'Threads Export Guide', group: 'Guides', path: '/threads/how-analyze-works', keywords: 'how to download export threads' },
+    { id: 'guide-x', label: 'X Export Guide', group: 'Guides', path: '/x/how-analyze-works', keywords: 'how to download export twitter archive' },
     { id: 'dev-hub', label: 'Developer Tools Hub', group: 'Developer', path: '/developer', keywords: 'all utilities suite' },
-    { id: 'json', label: 'JSON Formatter & Validator', group: 'Developer', path: '/developer/json', keywords: 'yaml xml csv ts schema' },
-    { id: 'base64', label: 'Base64 Tool', group: 'Developer', path: '/developer/base64', keywords: 'encode decode file' },
-    { id: 'url', label: 'URL Encoder & Parser', group: 'Developer', path: '/developer/url', keywords: 'utm query strip' },
-    { id: 'uuid', label: 'UUID Generator (v1–v7)', group: 'Developer', path: '/developer/uuid', keywords: 'guid sortable bulk' },
-    { id: 'qr', label: 'QR Code Generator', group: 'Developer', path: '/developer/qr', keywords: 'wifi vcard svg png' },
-    { id: 'password', label: 'Password Generator', group: 'Developer', path: '/developer/password', keywords: 'entropy pin passphrase' },
-    { id: 'security', label: 'Privacy & Crypto Suite', group: 'Developer', path: '/developer/security', keywords: 'sha256 hmac aes pii' },
-    { id: 'text', label: 'Text & Diff Suite', group: 'Developer', path: '/developer/text', keywords: 'word count slug diff' },
-    { id: 'math', label: 'Math & Number Converters', group: 'Developer', path: '/developer/math', keywords: 'base bigint unit date' },
-    { id: 'seo', label: 'Web & SEO Suite', group: 'Developer', path: '/developer/seo', keywords: 'og serp sitemap contrast' },
-    { id: 'css', label: 'CSS & Everyday Utilities', group: 'Developer', path: '/developer/css', keywords: 'shadow radius gradient' },
-    { id: 'dev-helpers', label: 'Dev Helpers (JWT, SQL, Color)', group: 'Developer', path: '/developer/dev', keywords: 'jwt timestamp unix sql color' },
-    { id: 'regex', label: 'Regex Tester', group: 'Developer', path: '/developer/regex', keywords: 'regular expression match groups' },
-    { id: 'cron', label: 'Cron Expression Parser', group: 'Developer', path: '/developer/cron', keywords: 'schedule crontab next run' },
-    { id: 'image', label: 'Image Compressor & Converter', group: 'Developer', path: '/developer/image', keywords: 'webp png jpg resize canvas' },
-    { id: 'markdown', label: 'Markdown Live Preview', group: 'Developer', path: '/developer/markdown', keywords: 'md html export preview' },
-    { id: 'svg', label: 'SVG Optimizer & JSX Converter', group: 'Developer', path: '/developer/svg', keywords: 'minify icon react jsx' },
-    { id: 'chmod', label: 'Chmod & CIDR Calculator', group: 'Developer', path: '/developer/chmod', keywords: 'permissions subnet ipv4 linux' },
-    { id: 'http', label: 'HTTP Status Code Reference', group: 'Developer', path: '/developer/http', keywords: '200 404 500 cheat sheet' },
+    ...DEV_TOOLS_REGISTRY.map((tool) => ({
+        id: tool.id,
+        label: tool.name,
+        group: 'Developer',
+        path: tool.path,
+        keywords: `${tool.description} ${tool.keywords}`,
+        isDevTool: true,
+    })),
 ];
 
 export default function CommandPalette() {
@@ -106,6 +101,7 @@ export default function CommandPalette() {
     }, [query]);
 
     const goTo = (item: PaletteItem) => {
+        if (item.isDevTool) recordRecentTool(item.id);
         setOpen(false);
         navigate(item.path);
     };

@@ -3,8 +3,8 @@ import { Link, useLocation } from 'react-router-dom';
 import { useTheme } from '@/context/useTheme';
 import { useI18n } from '@/context/useI18n';
 import { LOCALES, LOCALE_SHORT, LOCALE_LABELS, type Locale } from '@/lib/i18n';
-import { useRef, useState } from 'react';
-import { FiMenu, FiX, FiInstagram, FiMusic, FiHome, FiSun, FiMoon, FiGlobe, FiAtSign, FiTerminal, FiSearch } from 'react-icons/fi';
+import { useEffect, useRef, useState } from 'react';
+import { FiMenu, FiX, FiInstagram, FiMusic, FiSun, FiMoon, FiGlobe, FiAtSign, FiTerminal, FiSearch, FiChevronDown, FiGitMerge } from 'react-icons/fi';
 
 function ThemeToggle() {
     const { theme, toggleTheme } = useTheme();
@@ -113,22 +113,39 @@ function LanguageSwitcher() {
 
 export default function Navbar() {
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+    const [isSocialOpen, setIsSocialOpen] = useState(false);
     const location = useLocation();
-    const navRef = useRef<HTMLDivElement>(null);
+    const socialMenuRef = useRef<HTMLDivElement>(null);
     const { t } = useI18n();
 
-    const menuItems = [
-        { href: '/', label: t('nav.home'), icon: FiHome },
-        { href: '/developer', label: t('nav.developer'), icon: FiTerminal },
+    const socialItems = [
         { href: '/instagram', label: t('nav.instagram'), icon: FiInstagram },
         { href: '/tiktok', label: t('nav.tiktok'), icon: FiMusic },
         { href: '/threads', label: t('nav.threads'), icon: FiAtSign },
         { href: '/x', label: t('nav.x'), icon: FiAtSign },
+        { href: '/compare', label: 'Text List Diff', icon: FiGitMerge },
     ];
 
-    const activeHref = menuItems
-        .map((m) => m.href)
-        .find((href) => (href === '/' ? location.pathname === '/' : location.pathname.startsWith(href))) ?? '/';
+    const isSocialActive = socialItems.some((item) => location.pathname.startsWith(item.href));
+    const isDevActive = location.pathname.startsWith('/developer');
+
+    useEffect(() => {
+        if (!isSocialOpen) return;
+        const onClickOutside = (e: MouseEvent) => {
+            if (socialMenuRef.current && !socialMenuRef.current.contains(e.target as Node)) {
+                setIsSocialOpen(false);
+            }
+        };
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') setIsSocialOpen(false);
+        };
+        document.addEventListener('mousedown', onClickOutside);
+        document.addEventListener('keydown', onKey);
+        return () => {
+            document.removeEventListener('mousedown', onClickOutside);
+            document.removeEventListener('keydown', onKey);
+        };
+    }, [isSocialOpen]);
 
     return (
         <div className="fixed top-0 left-0 right-0 z-50 flex justify-center p-2.5 sm:p-4 lg:p-6">
@@ -149,34 +166,72 @@ export default function Navbar() {
                     </Link>
 
                     {/* Desktop Navigation */}
-                    <div
-                        ref={navRef}
-                        className="hidden md:flex items-center bg-gray-100/60 dark:bg-white/5 rounded-full p-1.5 gap-1 border border-black/5 dark:border-white/5"
-                    >
-                        {menuItems.map((item) => {
-                            const isActive = item.href === activeHref;
-                            return (
-                                <Link
-                                    key={item.href}
-                                    to={item.href}
-                                    aria-current={isActive ? 'page' : undefined}
-                                    className={`relative flex items-center space-x-2 whitespace-nowrap shrink-0 px-3.5 py-1.5 text-xs lg:text-sm font-semibold rounded-full transition-colors duration-300 ${isActive
-                                        ? 'text-[var(--blue)] font-bold'
+                    <div className="hidden md:flex items-center bg-gray-100/60 dark:bg-white/5 rounded-full p-1.5 gap-1 border border-black/5 dark:border-white/5">
+                        <div ref={socialMenuRef} className="relative">
+                            <button
+                                type="button"
+                                onClick={() => setIsSocialOpen((v) => !v)}
+                                aria-expanded={isSocialOpen}
+                                aria-haspopup="menu"
+                                className={`relative flex items-center gap-1.5 whitespace-nowrap shrink-0 px-3.5 py-1.5 text-sm font-semibold rounded-full transition-colors duration-300 ${
+                                    isSocialActive
+                                        ? 'text-[var(--blue)] font-bold bg-white dark:bg-white/10 shadow-sm'
                                         : 'text-[var(--mut)] hover:text-[var(--fg)]'
-                                        }`}
-                                >
-                                    {isActive && (
-                                        <motion.span
-                                            layoutId="nav-active-pill"
-                                            className="absolute inset-0 bg-white dark:bg-white/10 shadow-sm rounded-full -z-10"
-                                            transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                                        />
-                                    )}
-                                    <item.icon className="w-4 h-4" aria-hidden />
-                                    <span>{item.label}</span>
-                                </Link>
-                            );
-                        })}
+                                }`}
+                            >
+                                <span>Social Analyzers</span>
+                                <FiChevronDown className={`w-3.5 h-3.5 transition-transform ${isSocialOpen ? 'rotate-180' : ''}`} aria-hidden />
+                            </button>
+                            <AnimatePresence>
+                                {isSocialOpen && (
+                                    <motion.div
+                                        role="menu"
+                                        initial={{ opacity: 0, y: -6, scale: 0.98 }}
+                                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                                        exit={{ opacity: 0, y: -6, scale: 0.98 }}
+                                        transition={{ duration: 0.14 }}
+                                        className="absolute left-0 top-full mt-2 w-52 overflow-hidden rounded-2xl border border-black/5 bg-white p-1.5 shadow-xl dark:border-white/10 dark:bg-gray-900 z-30"
+                                    >
+                                        {socialItems.map((item, idx) => {
+                                            const active = location.pathname.startsWith(item.href);
+                                            return (
+                                                <div key={item.href}>
+                                                    {idx === socialItems.length - 1 && (
+                                                        <div className="my-1 border-t border-black/5 dark:border-white/10" />
+                                                    )}
+                                                    <Link
+                                                        to={item.href}
+                                                        role="menuitem"
+                                                        onClick={() => setIsSocialOpen(false)}
+                                                        className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${
+                                                            active
+                                                                ? 'bg-blue-50 text-[var(--blue)] dark:bg-blue-900/20'
+                                                                : 'text-[var(--fg)] hover:bg-gray-100 dark:hover:bg-white/5'
+                                                        }`}
+                                                    >
+                                                        <item.icon className="w-4 h-4 shrink-0" aria-hidden />
+                                                        <span className="whitespace-nowrap">{item.label}</span>
+                                                    </Link>
+                                                </div>
+                                            );
+                                        })}
+                                    </motion.div>
+                                )}
+                            </AnimatePresence>
+                        </div>
+
+                        <Link
+                            to="/developer"
+                            aria-current={isDevActive ? 'page' : undefined}
+                            className={`relative flex items-center gap-2 whitespace-nowrap shrink-0 px-3.5 py-1.5 text-sm font-semibold rounded-full transition-colors duration-300 ${
+                                isDevActive
+                                    ? 'text-[var(--blue)] font-bold bg-white dark:bg-white/10 shadow-sm'
+                                    : 'text-[var(--mut)] hover:text-[var(--fg)]'
+                            }`}
+                        >
+                            <FiTerminal className="w-4 h-4" aria-hidden />
+                            <span>{t('nav.developer')}</span>
+                        </Link>
                     </div>
 
                     {/* Actions */}
@@ -186,9 +241,12 @@ export default function Navbar() {
                             onClick={() => window.dispatchEvent(new Event('iarty:open-palette'))}
                             aria-label={t('palette.placeholder')}
                             title="Ctrl+K"
-                            className="p-2 rounded-full text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
+                            className="flex items-center gap-2 p-2 md:px-3 md:py-1.5 rounded-full text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10 md:border md:border-black/5 md:dark:border-white/10 transition-colors"
                         >
-                            <FiSearch size={18} />
+                            <FiSearch size={16} />
+                            <kbd className="hidden md:inline-block font-mono text-[10px] font-semibold text-gray-500 dark:text-gray-400">
+                                Ctrl+K
+                            </kbd>
                         </button>
                         <LanguageSwitcher />
                         <ThemeToggle />
@@ -216,24 +274,47 @@ export default function Navbar() {
                             exit={{ height: 0, opacity: 0 }}
                             className="md:hidden overflow-hidden"
                         >
-                            <div className="flex flex-col space-y-1 pb-4 pt-2 border-t border-black/5 dark:border-white/5 mt-2">
-                                {menuItems.map((item) => {
-                                    const isActive = item.href === activeHref;
-                                    return (
-                                        <Link
-                                            key={item.href}
-                                            to={item.href}
-                                            onClick={() => setIsMobileMenuOpen(false)}
-                                            className={`relative flex items-center space-x-4 px-4 py-3 rounded-2xl font-bold transition-all ${isActive
+                            <div className="flex flex-col gap-3 pb-4 pt-3 border-t border-black/5 dark:border-white/5 mt-2">
+                                <div className="space-y-1">
+                                    <p className="px-4 text-[10px] font-bold uppercase tracking-widest text-[var(--mut)]">
+                                        Social Analyzers
+                                    </p>
+                                    {socialItems.map((item) => {
+                                        const active = location.pathname.startsWith(item.href);
+                                        return (
+                                            <Link
+                                                key={item.href}
+                                                to={item.href}
+                                                onClick={() => setIsMobileMenuOpen(false)}
+                                                className={`flex items-center space-x-3 px-4 py-2.5 rounded-2xl text-sm font-bold transition-all ${
+                                                    active
+                                                        ? 'bg-blue-50 dark:bg-blue-900/20 text-[var(--blue)]'
+                                                        : 'text-[var(--mut)] hover:bg-[var(--soft)] hover:text-[var(--fg)]'
+                                                }`}
+                                            >
+                                                <item.icon className="w-4 h-4" />
+                                                <span>{item.label}</span>
+                                            </Link>
+                                        );
+                                    })}
+                                </div>
+                                <div className="border-t border-black/5 dark:border-white/5 pt-2 space-y-1">
+                                    <p className="px-4 text-[10px] font-bold uppercase tracking-widest text-[var(--mut)]">
+                                        Developer
+                                    </p>
+                                    <Link
+                                        to="/developer"
+                                        onClick={() => setIsMobileMenuOpen(false)}
+                                        className={`flex items-center space-x-3 px-4 py-2.5 rounded-2xl text-sm font-bold transition-all ${
+                                            isDevActive
                                                 ? 'bg-blue-50 dark:bg-blue-900/20 text-[var(--blue)]'
                                                 : 'text-[var(--mut)] hover:bg-[var(--soft)] hover:text-[var(--fg)]'
-                                                }`}
-                                        >
-                                            <item.icon className="w-5 h-5" />
-                                            <span>{item.label}</span>
-                                        </Link>
-                                    );
-                                })}
+                                        }`}
+                                    >
+                                        <FiTerminal className="w-4 h-4" />
+                                        <span>{t('nav.developer')}</span>
+                                    </Link>
+                                </div>
                             </div>
                         </motion.div>
                     )}

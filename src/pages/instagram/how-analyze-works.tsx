@@ -25,7 +25,7 @@ type TranslationType = {
 };
 
 export default function HowInstagramWorks() {
-    const { locale, setLocale } = useI18n();
+    const { locale } = useI18n();
     const language = (locale === 'id' || locale === 'en' || locale === 'zh') ? locale : 'en';
 
     const translations: Record<Language, TranslationType> = {
@@ -199,13 +199,13 @@ export default function HowInstagramWorks() {
                 {/* Header Section */}
                 <div className="flex flex-col md:flex-row md:items-center justify-between mb-12 gap-6">
                     <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
-                        <button
-                            onClick={() => window.history.back()}
-                            className="group flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--mut)] hover:text-[var(--blue)] transition-colors mb-4 cursor-pointer"
+                        <Link
+                            to="/instagram"
+                            className="group inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--mut)] hover:text-[var(--blue)] transition-colors mb-4"
                         >
                             <FiArrowLeft className="group-hover:-translate-x-1 transition-transform w-4 h-4" />
                             {translations[language].back}
-                        </button>
+                        </Link>
                         <h1 className="text-3xl md:text-5xl font-bold tracking-tight mb-2">
                             Guide <span className="text-transparent bg-clip-text bg-linear-to-r from-[#833ab4] via-[#fd1d1d] to-[#fcb045]">Center</span>
                         </h1>
@@ -213,22 +213,6 @@ export default function HowInstagramWorks() {
                             {translations[language].subtitle}
                         </p>
                     </motion.div>
-
-                    {/* Language Switcher */}
-                    <div className="flex p-1 bg-[var(--soft)] border border-[var(--line)] rounded-lg shadow-xs h-fit">
-                        {(['id', 'en', 'zh'] as const).map((lang) => (
-                            <button
-                                key={lang}
-                                onClick={() => setLocale(lang)}
-                                className={`px-4 py-1.5 rounded-md text-xs font-bold transition-all ${language === lang
-                                    ? 'bg-[var(--card)] text-[var(--blue)] shadow-xs'
-                                    : 'text-[var(--mut)] hover:text-[var(--fg)]'
-                                    }`}
-                            >
-                                {lang.toUpperCase()}
-                            </button>
-                        ))}
-                    </div>
                 </div>
 
                 {/* Steps Grid */}

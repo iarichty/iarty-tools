@@ -107,101 +107,71 @@ export const JsonFormatterTool: React.FC = () => {
                 setError(null);
             }}
         >
-            {/* Top Toolbar */}
+            {/* Simplified Toolbar (5 controls instead of 13) */}
             <div className="flex flex-wrap items-center gap-2 mb-4 pb-4 border-b border-[var(--line)]">
                 <button
                     onClick={handleFormat}
-                    className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg shadow-xs transition-all"
+                    className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg shadow-xs transition-all"
                 >
                     Beautify
                 </button>
                 <button
                     onClick={handleMinify}
-                    className="px-3 py-1.5 bg-[var(--soft)] hover:bg-[var(--line)] text-[var(--fg)] text-xs font-semibold rounded-lg border border-[var(--line)] transition-all"
+                    className="px-3.5 py-1.5 bg-[var(--soft)] hover:bg-[var(--line)] text-[var(--fg)] text-xs font-semibold rounded-lg border border-[var(--line)] transition-all"
                 >
                     Minify
                 </button>
 
-                <div className="flex items-center gap-1 bg-[var(--soft)] px-2 py-1 rounded-lg border border-[var(--line)] text-xs">
-                    <span className="text-[var(--mut)] font-medium">Indent:</span>
-                    <button
-                        onClick={() => setIndent(2)}
-                        className={`px-2 py-0.5 rounded ${indent === 2 ? 'bg-[var(--card)] text-[var(--blue)] font-bold shadow-xs' : 'text-[var(--mut)]'}`}
-                    >
-                        2
-                    </button>
-                    <button
-                        onClick={() => setIndent(4)}
-                        className={`px-2 py-0.5 rounded ${indent === 4 ? 'bg-[var(--card)] text-[var(--blue)] font-bold shadow-xs' : 'text-[var(--mut)]'}`}
-                    >
-                        4
-                    </button>
-                    <button
-                        onClick={() => setIndent('\t')}
-                        className={`px-2 py-0.5 rounded ${indent === '\t' ? 'bg-[var(--card)] text-[var(--blue)] font-bold shadow-xs' : 'text-[var(--mut)]'}`}
-                    >
-                        Tab
-                    </button>
-                </div>
+                <select
+                    value={indent === '\t' ? 'tab' : String(indent)}
+                    onChange={(e) => {
+                        const v = e.target.value;
+                        setIndent(v === 'tab' ? '\t' : (Number(v) as 2 | 4));
+                    }}
+                    aria-label="Indentation"
+                    className="px-2.5 py-1.5 bg-[var(--soft)] text-[var(--fg)] text-xs font-semibold rounded-lg border border-[var(--line)] outline-none focus:border-blue-500"
+                >
+                    <option value="2">Indent: 2 spaces</option>
+                    <option value="4">Indent: 4 spaces</option>
+                    <option value="tab">Indent: Tab</option>
+                </select>
 
-                <div className="flex items-center gap-1">
-                    <button
-                        onClick={() => handleSort('asc')}
-                        className="px-2.5 py-1.5 bg-[var(--soft)] hover:bg-[var(--line)] border border-[var(--line)] text-xs font-medium rounded-lg text-[var(--fg)]"
-                    >
-                        Sort A-Z
-                    </button>
-                    <button
-                        onClick={() => handleSort('desc')}
-                        className="px-2.5 py-1.5 bg-[var(--soft)] hover:bg-[var(--line)] border border-[var(--line)] text-xs font-medium rounded-lg text-[var(--fg)]"
-                    >
-                        Sort Z-A
-                    </button>
-                </div>
+                <select
+                    defaultValue=""
+                    onChange={(e) => {
+                        const action = e.target.value;
+                        if (action === 'sort-asc') handleSort('asc');
+                        else if (action === 'sort-desc') handleSort('desc');
+                        else if (action === 'escape') handleEscape();
+                        else if (action === 'unescape') handleUnescape();
+                        e.target.value = '';
+                    }}
+                    aria-label="Transform JSON"
+                    className="px-2.5 py-1.5 bg-[var(--soft)] text-[var(--fg)] text-xs font-semibold rounded-lg border border-[var(--line)] outline-none focus:border-blue-500"
+                >
+                    <option value="" disabled>Transform…</option>
+                    <option value="sort-asc">Sort Keys A–Z</option>
+                    <option value="sort-desc">Sort Keys Z–A</option>
+                    <option value="escape">Escape String</option>
+                    <option value="unescape">Unescape String</option>
+                </select>
 
-                <div className="flex items-center gap-1">
-                    <button
-                        onClick={handleEscape}
-                        className="px-2.5 py-1.5 bg-[var(--soft)] hover:bg-[var(--line)] border border-[var(--line)] text-xs font-medium rounded-lg text-[var(--fg)]"
-                    >
-                        Escape
-                    </button>
-                    <button
-                        onClick={handleUnescape}
-                        className="px-2.5 py-1.5 bg-[var(--soft)] hover:bg-[var(--line)] border border-[var(--line)] text-xs font-medium rounded-lg text-[var(--fg)]"
-                    >
-                        Unescape
-                    </button>
-                </div>
-
-                {/* Conversion drop-ins */}
-                <div className="flex items-center gap-1 ml-auto">
-                    <span className="text-xs text-[var(--mut)] mr-1">To:</span>
-                    <button
-                        onClick={() => handleConvert('yaml')}
-                        className="px-2 py-1 bg-blue-50 dark:bg-blue-950/40 text-[var(--blue)] hover:bg-blue-100 text-xs font-medium rounded-md border border-blue-200/40"
-                    >
-                        YAML
-                    </button>
-                    <button
-                        onClick={() => handleConvert('xml')}
-                        className="px-2 py-1 bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 hover:bg-amber-100 text-xs font-medium rounded-md border border-amber-200/40"
-                    >
-                        XML
-                    </button>
-                    <button
-                        onClick={() => handleConvert('csv')}
-                        className="px-2 py-1 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100 text-xs font-medium rounded-md border border-emerald-200/40"
-                    >
-                        CSV
-                    </button>
-                    <button
-                        onClick={() => handleConvert('ts')}
-                        className="px-2 py-1 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 hover:bg-blue-100 text-xs font-medium rounded-md border border-blue-200/40"
-                    >
-                        TypeScript
-                    </button>
-                </div>
+                <select
+                    defaultValue=""
+                    onChange={(e) => {
+                        const fmt = e.target.value as 'yaml' | 'xml' | 'csv' | 'ts' | '';
+                        if (fmt) handleConvert(fmt);
+                        e.target.value = '';
+                    }}
+                    aria-label="Convert JSON to another format"
+                    className="ml-auto px-3 py-1.5 bg-blue-50 dark:bg-blue-950/40 text-[var(--blue)] text-xs font-semibold rounded-lg border border-blue-200/40 outline-none focus:border-blue-500"
+                >
+                    <option value="" disabled>Convert to…</option>
+                    <option value="yaml">YAML</option>
+                    <option value="xml">XML</option>
+                    <option value="csv">CSV</option>
+                    <option value="ts">TypeScript</option>
+                </select>
             </div>
 
             {/* Error Banner */}

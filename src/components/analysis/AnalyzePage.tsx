@@ -4,9 +4,7 @@ import {
     FiArrowLeft,
     FiDownload,
     FiGitMerge,
-    FiImage,
     FiRefreshCw,
-    FiSmartphone,
     FiTrash2,
     FiUpload,
 } from 'react-icons/fi';
@@ -350,8 +348,9 @@ export default function AnalyzePage({ config }: { config: AnalyzePageConfig }) {
                     </div>
                 </div>
 
-                {/* Snapshot & Compare Controls */}
-                <div className="mb-6 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/70 bg-white/60 px-4 py-2.5 text-xs backdrop-blur-md dark:border-white/10 dark:bg-white/5">
+                {/* Snapshot & Compare Controls (collapsed behind details when empty/before upload) */}
+                {(result || history.length > 0 || showCompare) && (
+                    <div className={`mb-6 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/70 bg-white/60 px-4 py-2.5 text-xs backdrop-blur-md dark:border-white/10 dark:bg-white/5 ${isLoading ? 'pointer-events-none opacity-60' : ''}`}>
                     <div className="flex flex-wrap items-center gap-2 text-slate-600 dark:text-slate-300">
                         <span className="font-bold">
                             {t('snapshot.savedCount', { count: history.length })}
@@ -441,6 +440,7 @@ export default function AnalyzePage({ config }: { config: AnalyzePageConfig }) {
                         )}
                     </div>
                 </div>
+                )}
 
                 {showCompare && (
                     <div className={`${config.panelCardClassName} mb-6`}>
@@ -559,36 +559,19 @@ export default function AnalyzePage({ config }: { config: AnalyzePageConfig }) {
                                 />
                             )}
 
+                            <ResultsPanel
+                                result={result}
+                                theme={config.resultsTheme}
+                                diff={diff}
+                                onExportPng={() => exportSummaryImage(config.platform, result, 'standard')}
+                                onExportStory={() => exportSummaryImage(config.platform, result, 'story')}
+                            />
+
                             <InsightsPanel
                                 insights={result.insights}
                                 accent={config.accent}
                                 cardClassName={config.panelCardClassName}
                             />
-
-                            <ResultsPanel result={result} theme={config.resultsTheme} diff={diff} />
-
-                            <div className="flex flex-wrap justify-center gap-3">
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        exportSummaryImage(config.platform, result, 'standard')
-                                    }
-                                    className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-600 shadow-sm transition-all hover:shadow-md active:scale-95 dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
-                                >
-                                    <FiImage />
-                                    {t('results.exportPng')}
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        exportSummaryImage(config.platform, result, 'story')
-                                    }
-                                    className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-600 shadow-sm transition-all hover:shadow-md active:scale-95 dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
-                                >
-                                    <FiSmartphone />
-                                    {t('results.exportStory')}
-                                </button>
-                            </div>
                         </motion.div>
                     )}
                 </AnimatePresence>

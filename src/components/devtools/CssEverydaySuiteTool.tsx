@@ -3,7 +3,7 @@ import { ToolCard, CopyButton } from '@/components/devtools/ToolCard';
 import { FiLayout, FiCheckCircle } from 'react-icons/fi';
 
 export const CssEverydaySuiteTool: React.FC = () => {
-    const [subTab, setSubTab] = useState<'shadow' | 'radius' | 'flex' | 'decision'>('shadow');
+    const [subTab, setSubTab] = useState<'shadow' | 'radius' | 'decision'>('shadow');
 
     // Box Shadow
     const [hOffset] = useState<number>(0);
@@ -35,8 +35,8 @@ export const CssEverydaySuiteTool: React.FC = () => {
 
     return (
         <ToolCard
-            title="CSS Generators & Everyday Decision Helpers"
-            description="Interactive CSS box-shadow generator, custom border-radius tuner, flexbox preview, and randomized decision maker."
+            title="CSS Shadow & Radius"
+            description="Interactive CSS box-shadow generator, custom border-radius tuner, and quick decision picker."
             icon={<FiLayout className="w-5 h-5" />}
         >
             <div className="flex flex-wrap items-center gap-2 mb-4 pb-4 border-b border-black/5 dark:border-white/10">
@@ -45,7 +45,7 @@ export const CssEverydaySuiteTool: React.FC = () => {
                         key={tab}
                         onClick={() => setSubTab(tab)}
                         className={`px-3 py-1.5 rounded-xl text-xs font-bold uppercase transition-all ${
-                            subTab === tab ? 'bg-purple-600 text-white' : 'bg-gray-100 dark:bg-white/10 text-gray-700 dark:text-gray-300'
+                            subTab === tab ? 'bg-blue-600 text-white' : 'bg-gray-100 dark:bg-white/10 text-gray-700 dark:text-gray-300'
                         }`}
                     >
                         {tab === 'shadow' ? 'Box Shadow' : tab === 'radius' ? 'Border Radius' : 'Decision Maker'}

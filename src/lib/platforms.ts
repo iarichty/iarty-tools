@@ -47,9 +47,6 @@ export const PLATFORMS: PlatformDefinition[] = [
         gradient: 'from-[#00f2ea] to-[#ff0050]',
         buttonColor: 'bg-linear-to-r from-cyan-500 to-pink-600',
     },
-    // Planned platforms — the analyzer shell (AnalyzePage + worker) already
-    // supports them; they just need a parser + a config file, then flip
-    // `comingSoon` to false and add the route under src/pages/<id>/.
     {
         id: 'threads',
         name: 'Threads',

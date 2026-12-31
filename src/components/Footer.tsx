@@ -1,5 +1,6 @@
-import { FiHeart, FiGithub, FiShield, FiInfo } from 'react-icons/fi';
+import { FiHeart, FiGithub, FiBookOpen, FiTerminal, FiGitMerge } from 'react-icons/fi';
 import { Link } from 'react-router-dom';
+import { PLATFORMS } from '@/lib/platforms';
 
 export default function Footer() {
     const currentYear = new Date().getFullYear();
@@ -7,9 +8,9 @@ export default function Footer() {
     return (
         <footer className="border-t border-[var(--line)] bg-[var(--soft)] text-[var(--fg)] transition-colors">
             <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-                <div className="grid grid-cols-1 gap-8 md:grid-cols-2 md:items-center">
+                <div className="grid grid-cols-1 gap-8 md:grid-cols-12">
                     {/* Brand */}
-                    <div className="space-y-4">
+                    <div className="space-y-4 md:col-span-4">
                         <Link to="/" className="inline-flex items-center gap-2.5 font-bold text-lg text-[var(--fg)]">
                             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--blue)] text-white shadow-xs">
                                 <svg viewBox="0 0 1024 1024" className="h-5 w-5 fill-current" aria-hidden="true">
@@ -18,8 +19,8 @@ export default function Footer() {
                             </span>
                             <span className="tracking-tight leading-none">IARTY Tools</span>
                         </Link>
-                        <p className="max-w-md text-sm text-[var(--mut)] leading-relaxed">
-                            Analisis koneksi media sosial Anda dengan aman, cepat, dan transparan. 100% diproses di browser tanpa pernah menyimpan data pribadi.
+                        <p className="max-w-xs text-sm text-[var(--mut)] leading-relaxed">
+                            Privacy-first social media analytics &amp; developer utilities. 100% processed locally in your browser.
                         </p>
                         <div className="flex items-center gap-2 text-xs text-[var(--mut)]">
                             <span>Built with</span>
@@ -31,59 +32,70 @@ export default function Footer() {
                         </div>
                     </div>
 
-                    {/* Links */}
-                    <div className="grid grid-cols-2 gap-3 sm:gap-4">
-                        <FooterLink to="/developer" icon={<FiInfo />} label="Developer Tools" />
-                        <FooterLink to="/instagram/how-analyze-works" icon={<FiInfo />} label="Panduan Instagram" />
-                        <FooterLink to="/tiktok/how-analyze-works" icon={<FiShield />} label="Panduan TikTok" />
-                        <FooterLink to="/threads/how-analyze-works" icon={<FiInfo />} label="Panduan Threads" />
-                        <FooterLink to="/x/how-analyze-works" icon={<FiShield />} label="Panduan X" />
-                        <FooterLink href="https://github.com/iarichty/iarty-tools" icon={<FiGithub />} label="GitHub Repo" isExternal />
+                    {/* Grouped Links */}
+                    <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 md:col-span-8">
+                        <div className="space-y-3">
+                            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--mut)]">Analyzers</h3>
+                            <ul className="space-y-2 text-sm">
+                                {PLATFORMS.map((p) => (
+                                    <li key={p.id}>
+                                        <Link to={p.link ?? '/'} className="text-[var(--fg)] hover:text-[var(--blue)] transition-colors">
+                                            {p.name}
+                                        </Link>
+                                    </li>
+                                ))}
+                                <li>
+                                    <Link to="/compare" className="inline-flex items-center gap-1.5 text-[var(--fg)] hover:text-[var(--blue)] transition-colors">
+                                        <FiGitMerge className="h-3.5 w-3.5 text-[var(--mut)]" />
+                                        <span>Text List Diff</span>
+                                    </Link>
+                                </li>
+                            </ul>
+                        </div>
+
+                        <div className="space-y-3">
+                            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--mut)]">Guides</h3>
+                            <ul className="space-y-2 text-sm">
+                                {PLATFORMS.map((p) => (
+                                    <li key={p.id}>
+                                        <Link to={p.howItWorks ?? '/'} className="inline-flex items-center gap-1.5 text-[var(--fg)] hover:text-[var(--blue)] transition-colors">
+                                            <FiBookOpen className="h-3.5 w-3.5 text-[var(--mut)]" />
+                                            <span>{p.name} Guide</span>
+                                        </Link>
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+
+                        <div className="space-y-3">
+                            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--mut)]">More</h3>
+                            <ul className="space-y-2 text-sm">
+                                <li>
+                                    <Link to="/developer" className="inline-flex items-center gap-1.5 text-[var(--fg)] hover:text-[var(--blue)] transition-colors">
+                                        <FiTerminal className="h-3.5 w-3.5 text-[var(--mut)]" />
+                                        <span>Developer Tools</span>
+                                    </Link>
+                                </li>
+                                <li>
+                                    <a href="https://github.com/iarichty/iarty-tools" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-[var(--fg)] hover:text-[var(--blue)] transition-colors">
+                                        <FiGithub className="h-3.5 w-3.5 text-[var(--mut)]" />
+                                        <span>GitHub Source</span>
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
                     </div>
                 </div>
 
                 <div className="mt-10 pt-6 border-t border-[var(--line)] flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[var(--mut)]">
                     <p>© {currentYear} PT IARTY TEKNOLOGI DIGITAL. All rights reserved.</p>
                     <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
-                        <Link to="/privacy" className="font-medium hover:text-[var(--blue)] hover:underline">Kebijakan Privasi</Link>
-                        <Link to="/terms" className="font-medium hover:text-[var(--blue)] hover:underline">Syarat &amp; Ketentuan</Link>
+                        <Link to="/privacy" className="font-medium hover:text-[var(--blue)] hover:underline">Privacy Policy</Link>
+                        <Link to="/terms" className="font-medium hover:text-[var(--blue)] hover:underline">Terms of Service</Link>
                         <a href="mailto:business@iarty.biz.id" className="font-medium hover:text-[var(--blue)] hover:underline">business@iarty.biz.id</a>
-                        <a href="https://github.com/iarichty/iarty-tools" target="_blank" rel="noopener noreferrer" className="font-medium text-[var(--blue)] hover:underline">Open Source</a>
                     </div>
                 </div>
             </div>
         </footer>
-    );
-}
-
-interface FooterLinkProps {
-    to?: string;
-    href?: string;
-    icon: React.ReactNode;
-    label: string;
-    isExternal?: boolean;
-}
-
-function FooterLink({ to, href, icon, label, isExternal = false }: FooterLinkProps) {
-    const className = "flex items-center gap-2.5 p-3 rounded-lg border border-[var(--line)] bg-[var(--card)] text-[var(--fg)] hover:border-[var(--blue)] transition-colors group text-sm";
-    const inner = (
-        <>
-            <span className="text-[var(--mut)] group-hover:text-[var(--blue)] transition-colors">{icon}</span>
-            <span className="font-medium text-xs sm:text-sm truncate">{label}</span>
-        </>
-    );
-
-    if (isExternal && href) {
-        return (
-            <a href={href} target="_blank" rel="noopener noreferrer" className={className}>
-                {inner}
-            </a>
-        );
-    }
-
-    return (
-        <Link to={to || '/'} className={className}>
-            {inner}
-        </Link>
     );
 }

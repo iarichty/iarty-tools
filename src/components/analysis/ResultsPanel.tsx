@@ -1,6 +1,6 @@
 import { useId, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { FiCheck, FiCheckSquare, FiCopy, FiDownload, FiEye, FiEyeOff, FiSquare } from 'react-icons/fi';
+import { FiCheck, FiCheckSquare, FiChevronDown, FiCopy, FiDownload, FiEye, FiEyeOff, FiFilter, FiImage, FiSmartphone, FiSquare } from 'react-icons/fi';
 import type { AnalysisResult, ConnectionUser, ResultTab, SnapshotDiff } from '@/lib/analysis/types';
 import { filterAndSort } from '@/lib/analysis/parsers';
 import {
@@ -53,10 +53,12 @@ interface Props {
     result: AnalysisResult;
     theme: ResultsPanelTheme;
     diff?: SnapshotDiff | null;
+    onExportPng?: () => void;
+    onExportStory?: () => void;
 }
 
 /** Tabs + search + sort + whitelist/reviewed filters + paginated results grid. */
-export default function ResultsPanel({ result, theme, diff }: Props) {
+export default function ResultsPanel({ result, theme, diff, onExportPng, onExportStory }: Props) {
     const { t } = useI18n();
     const [activeTab, setActiveTab] = useState<ResultTab>('nonFollowbacks');
     const [query, setQuery] = useState('');
@@ -69,7 +71,9 @@ export default function ResultsPanel({ result, theme, diff }: Props) {
     const [hideIgnored, setHideIgnored] = useState(true);
     const [hideReviewed, setHideReviewed] = useState(false);
     const [onlySuspicious, setOnlySuspicious] = useState(false);
-    const [autoReviewOnOpen, setAutoReviewOnOpen] = useState(true);
+    const [autoReviewOnOpen, setAutoReviewOnOpen] = useState(false);
+    const [filtersOpen, setFiltersOpen] = useState(false);
+    const [exportOpen, setExportOpen] = useState(false);
     const [dateFrom, setDateFrom] = useState('');
     const [dateTo, setDateTo] = useState('');
     const [limit, setLimit] = useState(PAGE_SIZE);
@@ -358,158 +362,285 @@ export default function ResultsPanel({ result, theme, diff }: Props) {
                     </div>
                 </div>
 
-                {/* Action toolbar: select-all + whitelist filter + copy + export */}
-                <div className="mt-4 flex flex-wrap items-center gap-2">
-                    <button
-                        type="button"
-                        onClick={toggleSelectAll}
-                        className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
-                    >
-                        {allVisibleSelected ? <FiCheckSquare /> : <FiSquare />}
-                        {t('results.selectAll')}
-                    </button>
-                    {ignoredSet.size > 0 && (
+                {/* Compact action toolbar: Select all + Filters popover + Export menu */}
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                         <button
                             type="button"
-                            onClick={() => setHideIgnored((v) => !v)}
-                            className="inline-flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-2 text-xs font-bold text-amber-700 transition-colors hover:bg-amber-100/70 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300"
+                            onClick={toggleSelectAll}
+                            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
                         >
-                            {hideIgnored ? <FiEye /> : <FiEyeOff />}
-                            {hideIgnored
-                                ? `${t('results.showIgnored')} (${hiddenCount})`
-                                : `${t('results.hideIgnored')} (${ignoredSet.size})`}
+                            {allVisibleSelected ? <FiCheckSquare /> : <FiSquare />}
+                            {t('results.selectAll')}
                         </button>
-                    )}
-                    {reviewedSet.size > 0 && (
-                        <button
-                            type="button"
-                            onClick={() => setHideReviewed((v) => !v)}
-                            className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-2 text-xs font-bold text-emerald-700 transition-colors hover:bg-emerald-100/70 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-300"
-                        >
-                            <FiCheck />
-                            {hideReviewed
-                                ? `${t('results.showReviewed')} (${reviewedCount})`
-                                : `${t('results.hideReviewed')} (${reviewedCount})`}
-                        </button>
-                    )}
-                    <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs dark:border-white/10">
-                        <input
-                            type="date"
-                            value={dateFrom}
-                            onChange={(e) => {
-                                setDateFrom(e.target.value);
-                                setLimit(PAGE_SIZE);
-                            }}
-                            aria-label={t('results.dateFrom')}
-                            className="bg-transparent text-[11px] font-semibold text-slate-600 outline-none dark:text-slate-300"
-                        />
-                        <span className="text-slate-400">–</span>
-                        <input
-                            type="date"
-                            value={dateTo}
-                            onChange={(e) => {
-                                setDateTo(e.target.value);
-                                setLimit(PAGE_SIZE);
-                            }}
-                            aria-label={t('results.dateTo')}
-                            className="bg-transparent text-[11px] font-semibold text-slate-600 outline-none dark:text-slate-300"
-                        />
-                        {(dateFrom || dateTo) && (
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setDateFrom('');
-                                    setDateTo('');
-                                }}
-                                className="ml-1 font-bold text-slate-400 hover:text-slate-700 dark:hover:text-white"
-                            >
-                                ×
-                            </button>
+
+                        {/* Filters popover */}
+                        <div className="relative">
+                            {(() => {
+                                const activeFilterCount =
+                                    (onlySuspicious ? 1 : 0) +
+                                    (dateFrom || dateTo ? 1 : 0) +
+                                    (ignoredSet.size > 0 && !hideIgnored ? 1 : 0) +
+                                    (reviewedSet.size > 0 && hideReviewed ? 1 : 0) +
+                                    (autoReviewOnOpen ? 1 : 0);
+                                return (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setFiltersOpen((v) => !v);
+                                            setExportOpen(false);
+                                        }}
+                                        aria-expanded={filtersOpen}
+                                        className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition-colors ${
+                                            activeFilterCount > 0
+                                                ? 'border-blue-500/40 bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300'
+                                                : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5'
+                                        }`}
+                                    >
+                                        <FiFilter />
+                                        <span>Filters</span>
+                                        {activeFilterCount > 0 && (
+                                            <span className="rounded-full bg-blue-600 px-1.5 py-0.5 text-[10px] leading-none text-white">
+                                                {activeFilterCount}
+                                            </span>
+                                        )}
+                                        <FiChevronDown className={`transition-transform ${filtersOpen ? 'rotate-180' : ''}`} />
+                                    </button>
+                                );
+                            })()}
+                            {filtersOpen && (
+                                <div className="absolute left-0 top-full z-30 mt-2 w-72 space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xl dark:border-white/10 dark:bg-slate-900">
+                                    <div className="space-y-1.5">
+                                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                                            Date range
+                                        </p>
+                                        <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs dark:border-white/10">
+                                            <input
+                                                type="date"
+                                                value={dateFrom}
+                                                onChange={(e) => {
+                                                    setDateFrom(e.target.value);
+                                                    setLimit(PAGE_SIZE);
+                                                }}
+                                                aria-label={t('results.dateFrom')}
+                                                className="w-full bg-transparent text-[11px] font-semibold text-slate-600 outline-none dark:text-slate-300"
+                                            />
+                                            <span className="text-slate-400">–</span>
+                                            <input
+                                                type="date"
+                                                value={dateTo}
+                                                onChange={(e) => {
+                                                    setDateTo(e.target.value);
+                                                    setLimit(PAGE_SIZE);
+                                                }}
+                                                aria-label={t('results.dateTo')}
+                                                className="w-full bg-transparent text-[11px] font-semibold text-slate-600 outline-none dark:text-slate-300"
+                                            />
+                                            {(dateFrom || dateTo) && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setDateFrom('');
+                                                        setDateTo('');
+                                                    }}
+                                                    className="ml-1 font-bold text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                                                >
+                                                    ×
+                                                </button>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    <div className="flex flex-col gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                                        <label className="flex cursor-pointer items-center gap-2">
+                                            <input
+                                                type="checkbox"
+                                                checked={onlySuspicious}
+                                                onChange={(e) => {
+                                                    setOnlySuspicious(e.target.checked);
+                                                    setLimit(PAGE_SIZE);
+                                                }}
+                                                className="accent-blue-600"
+                                            />
+                                            {t('results.suspiciousFilter')}
+                                        </label>
+
+                                        {ignoredSet.size > 0 && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setHideIgnored((v) => !v)}
+                                                className="inline-flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-left text-xs font-bold text-amber-700 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300"
+                                            >
+                                                <span className="inline-flex items-center gap-1.5">
+                                                    {hideIgnored ? <FiEye /> : <FiEyeOff />}
+                                                    {hideIgnored
+                                                        ? `${t('results.showIgnored')} (${hiddenCount})`
+                                                        : `${t('results.hideIgnored')} (${ignoredSet.size})`}
+                                                </span>
+                                            </button>
+                                        )}
+
+                                        {reviewedSet.size > 0 && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setHideReviewed((v) => !v)}
+                                                className="inline-flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-left text-xs font-bold text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-300"
+                                            >
+                                                <span className="inline-flex items-center gap-1.5">
+                                                    <FiCheck />
+                                                    {hideReviewed
+                                                        ? `${t('results.showReviewed')} (${reviewedCount})`
+                                                        : `${t('results.hideReviewed')} (${reviewedCount})`}
+                                                </span>
+                                            </button>
+                                        )}
+
+                                        <label className="flex cursor-pointer items-center gap-2 border-t border-slate-100 pt-2 text-[11px] text-slate-500 dark:border-white/10 dark:text-slate-400">
+                                            <input
+                                                type="checkbox"
+                                                checked={autoReviewOnOpen}
+                                                onChange={(e) => setAutoReviewOnOpen(e.target.checked)}
+                                                className="accent-emerald-600"
+                                            />
+                                            {t('results.autoReview')}
+                                        </label>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+
+                        {popupBlocked && (
+                            <span className="text-xs font-bold text-amber-600 dark:text-amber-400">
+                                {t('results.popupBlocked')}
+                            </span>
                         )}
                     </div>
-                    {selectedVisible.length > 0 && (
-                        <>
-                            <button
-                                type="button"
-                                onClick={handleOpenSelected}
-                                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
-                            >
-                                {t('results.openSelected')} ({selectedVisible.length})
-                            </button>
-                            <button
-                                type="button"
-                                onClick={handleBatchReview}
-                                className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs font-bold text-emerald-700 transition-colors hover:bg-emerald-100/70 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-300"
-                            >
-                                {t('results.markReviewed')}
-                            </button>
-                            <button
-                                type="button"
-                                onClick={handleBatchIgnore}
-                                className="rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs font-bold text-amber-700 transition-colors hover:bg-amber-100/70 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300"
-                            >
-                                {t('results.whitelist')}
-                            </button>
-                        </>
-                    )}
-                    <button
-                        type="button"
-                        onClick={() => {
-                            setOnlySuspicious((v) => !v);
-                            setLimit(PAGE_SIZE);
-                        }}
-                        className={`rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
-                            onlySuspicious
-                                ? 'border-purple-500 bg-purple-600 text-white'
-                                : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5'
-                        }`}
-                    >
-                        {t('results.suspiciousFilter')}
-                    </button>
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-[11px] font-bold text-slate-600 dark:border-white/10 dark:text-slate-300">
-                        <input
-                            type="checkbox"
-                            checked={autoReviewOnOpen}
-                            onChange={(e) => setAutoReviewOnOpen(e.target.checked)}
-                            className="accent-emerald-600"
-                        />
-                        {t('results.autoReview')}
-                    </label>
-                    {popupBlocked && (
-                        <span className="text-xs font-bold text-amber-600 dark:text-amber-400">
-                            {t('results.popupBlocked')}
-                        </span>
-                    )}
-                    <button
-                        type="button"
-                        onClick={handleCopy}
-                        className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
-                    >
-                        <FiCopy />
-                        {copied
-                            ? t('common.copied')
-                            : selectedVisible.length > 0
-                              ? `${t('results.copySelected')} (${selectedVisible.length})`
-                              : t('results.copyAll')}
-                    </button>
-                    <button
-                        type="button"
-                        onClick={handleExportCsv}
-                        className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
-                    >
-                        <FiDownload />
-                        {t('results.exportCsv')}
-                    </button>
-                    <button
-                        type="button"
-                        onClick={handleExportZip}
-                        disabled={zipBusy}
-                        className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
-                    >
-                        <FiDownload />
-                        {zipBusy ? t('common.processing') : t('results.exportAll')}
-                    </button>
+
+                    {/* Unified Export dropdown */}
+                    <div className="relative">
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setExportOpen((v) => !v);
+                                setFiltersOpen(false);
+                            }}
+                            aria-expanded={exportOpen}
+                            className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-blue-700"
+                        >
+                            <FiDownload />
+                            <span>Export</span>
+                            <FiChevronDown className={`transition-transform ${exportOpen ? 'rotate-180' : ''}`} />
+                        </button>
+                        {exportOpen && (
+                            <div className="absolute right-0 top-full z-30 mt-2 w-56 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-white/10 dark:bg-slate-900">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        handleExportCsv();
+                                        setExportOpen(false);
+                                    }}
+                                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/5"
+                                >
+                                    <FiDownload className="text-blue-600" />
+                                    {t('results.exportCsv')}
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        handleCopy();
+                                        setExportOpen(false);
+                                    }}
+                                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/5"
+                                >
+                                    <FiCopy className="text-slate-500" />
+                                    {copied
+                                        ? t('common.copied')
+                                        : selectedVisible.length > 0
+                                          ? `${t('results.copySelected')} (${selectedVisible.length})`
+                                          : t('results.copyAll')}
+                                </button>
+                                <button
+                                    type="button"
+                                    disabled={zipBusy}
+                                    onClick={() => {
+                                        handleExportZip();
+                                        setExportOpen(false);
+                                    }}
+                                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:text-slate-200 dark:hover:bg-white/5"
+                                >
+                                    <FiDownload className="text-slate-500" />
+                                    {zipBusy ? t('common.processing') : t('results.exportAll')}
+                                </button>
+                                {(onExportPng || onExportStory) && (
+                                    <div className="my-1 border-t border-slate-100 dark:border-white/10" />
+                                )}
+                                {onExportPng && (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            onExportPng();
+                                            setExportOpen(false);
+                                        }}
+                                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/5"
+                                    >
+                                        <FiImage className="text-slate-500" />
+                                        {t('results.exportPng')}
+                                    </button>
+                                )}
+                                {onExportStory && (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            onExportStory();
+                                            setExportOpen(false);
+                                        }}
+                                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/5"
+                                    >
+                                        <FiSmartphone className="text-slate-500" />
+                                        {t('results.exportStory')}
+                                    </button>
+                                )}
+                            </div>
+                        )}
+                    </div>
                 </div>
+
+                {/* Contextual sticky bulk bar (only when accounts are selected) */}
+                {selectedVisible.length > 0 && (
+                    <div className="fixed bottom-5 left-1/2 z-40 flex -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white/95 px-4 py-2.5 shadow-2xl backdrop-blur-xl dark:border-white/15 dark:bg-slate-900/95">
+                        <span className="px-1 text-xs font-black text-slate-700 dark:text-slate-200">
+                            {selectedVisible.length} selected
+                        </span>
+                        <button
+                            type="button"
+                            onClick={handleOpenSelected}
+                            className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5"
+                        >
+                            {t('results.openSelected')}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={handleBatchReview}
+                            className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 hover:bg-emerald-100 dark:border-emerald-500/20 dark:bg-emerald-500/15 dark:text-emerald-300"
+                        >
+                            {t('results.markReviewed')}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={handleBatchIgnore}
+                            className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-700 hover:bg-amber-100 dark:border-amber-500/20 dark:bg-amber-500/15 dark:text-amber-300"
+                        >
+                            {t('results.whitelist')}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setSelected(new Set())}
+                            className="rounded-xl px-2 py-1.5 text-xs font-bold text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                        >
+                            Clear
+                        </button>
+                    </div>
+                )}
 
                 {rawList.length > 0 && tabReviewedTotal > 0 && (
                     <div className="mt-4">
